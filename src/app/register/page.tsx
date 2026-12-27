@@ -2,7 +2,7 @@
 
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Building2, CheckCircle2 } from "lucide-react";
 import { REGISTERABLE_ROLES, brandConfig } from "@/config/brand";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/FormFields";
 import { AlertBanner } from "@/components/ui/States";
 
 function RegisterForm() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const initialRoleParam = searchParams.get("role");
   const validInitialRole = REGISTERABLE_ROLES.some((r) => r.value === initialRoleParam)
@@ -55,7 +56,7 @@ function RegisterForm() {
     setLoading(true);
     try {
       const supabase = createClient();
-      const { error: signUpError } = await supabase.auth.signUp({
+      const { data, error: signUpError } = await supabase.auth.signUp({
         email: email.trim(),
         password,
         options: {
@@ -73,9 +74,15 @@ function RegisterForm() {
         return;
       }
 
+      if (data.session) {
+        router.push("/dashboard");
+        router.refresh();
+        return;
+      }
+
       setSuccessMessage(
         selectedRoleInfo?.requiresApproval
-          ? "Account created! Please verify your email. Professional roles (Broker, Channel Partner, Builder) require Admin verification before full network access."
+          ? "Account created! Please verify your email. Professional roles (Channel Partner, Builder) require Admin verification before full network access."
           : "Account created! Please check your email to confirm your address, then sign in."
       );
     } catch (err) {
@@ -139,8 +146,8 @@ function RegisterForm() {
             <CardTitle>Create {selectedRoleInfo?.label} Account</CardTitle>
             <CardDescription>
               {selectedRoleInfo?.requiresApproval
-                ? "Professional accounts enter verification review after email confirmation."
-                : "Instant dashboard access after email confirmation."}
+                ? "Channel Partner & Builder accounts enter quick verification review."
+                : "Instant dashboard access as soon as you register."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
