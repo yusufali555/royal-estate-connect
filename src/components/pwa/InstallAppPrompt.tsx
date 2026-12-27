@@ -15,45 +15,31 @@ const SHOW_DELAY_MS = 3000;
 
 const emptySubscribe = () => () => {};
 
-function getEnvironmentSnapshot(): {
-  isStandalone: boolean;
-  isIosSafari: boolean;
-  isDismissedRecently: boolean;
-} {
-  const isStandalone =
+function getIsStandaloneSnapshot(): boolean {
+  return (
     window.matchMedia("(display-mode: standalone)").matches ||
     ("standalone" in window.navigator &&
-      (window.navigator as Navigator & { standalone?: boolean }).standalone === true);
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true)
+  );
+}
 
+function getIsIosSafariSnapshot(): boolean {
   const ua = window.navigator.userAgent;
   const isIos = /iPad|iPhone|iPod/.test(ua);
   const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS/.test(ua);
-
-  let isDismissedRecently = false;
-  try {
-    const raw = window.localStorage.getItem(DISMISS_STORAGE_KEY);
-    if (raw) {
-      const until = Number(raw);
-      if (Number.isFinite(until) && Date.now() < until) {
-        isDismissedRecently = true;
-      }
-    }
-  } catch {
-    // Ignore storage errors
-  }
-
-  return {
-    isStandalone,
-    isIosSafari: isIos && isSafari,
-    isDismissedRecently,
-  };
+  return isIos && isSafari;
 }
 
-const SERVER_SNAPSHOT = {
-  isStandalone: true,
-  isIosSafari: false,
-  isDismissedRecently: true,
-};
+function getIsDismissedRecentlySnapshot(): boolean {
+  try {
+    const raw = window.localStorage.getItem(DISMISS_STORAGE_KEY);
+    if (!raw) return false;
+    const until = Number(raw);
+    return Number.isFinite(until) && Date.now() < until;
+  } catch {
+    return false;
+  }
+}
 
 export function InstallAppPrompt() {
   const [deferredPrompt, setDeferredPrompt] =
@@ -61,10 +47,20 @@ export function InstallAppPrompt() {
   const [dismissedNow, setDismissedNow] = useState(false);
   const [delayElapsed, setDelayElapsed] = useState(false);
 
-  const env = useSyncExternalStore(
+  const isStandalone = useSyncExternalStore(
     emptySubscribe,
-    getEnvironmentSnapshot,
-    () => SERVER_SNAPSHOT
+    getIsStandaloneSnapshot,
+    () => true
+  );
+  const isIosSafari = useSyncExternalStore(
+    emptySubscribe,
+    getIsIosSafariSnapshot,
+    () => false
+  );
+  const isDismissedRecently = useSyncExternalStore(
+    emptySubscribe,
+    getIsDismissedRecentlySnapshot,
+    () => true
   );
 
   useEffect(() => {
@@ -86,8 +82,8 @@ export function InstallAppPrompt() {
   }, []);
 
   if (
-    env.isStandalone ||
-    env.isDismissedRecently ||
+    isStandalone ||
+    isDismissedRecently ||
     dismissedNow ||
     !delayElapsed
   ) {
@@ -138,7 +134,7 @@ export function InstallAppPrompt() {
               <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
                 Add to your home screen for 1-tap access to listings &amp; instant updates.
               </p>
-            ) : env.isIosSafari ? (
+            ) : isIosSafari ? (
               <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
                 Tap <Share className="inline h-3.5 w-3.5 text-[#9A7B4F]" />{" "}
                 <span className="font-semibold text-slate-800">Share</span> then{" "}
