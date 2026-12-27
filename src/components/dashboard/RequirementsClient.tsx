@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, ClipboardList } from "lucide-react";
+import { CheckCircle2, ClipboardList, Sparkles } from "lucide-react";
 import { CATEGORY_LABELS, formatPrice } from "@/lib/format/currency";
+import type { MatchResult } from "@/lib/matching/scoreEngine";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
@@ -20,6 +22,7 @@ export interface RequirementItem {
   property_category: string;
   status: string;
   created_at: string;
+  matches: MatchResult[];
 }
 
 export function RequirementsClient({ items }: { items: RequirementItem[] }) {
@@ -35,12 +38,15 @@ export function RequirementsClient({ items }: { items: RequirementItem[] }) {
   const [additionalNotes, setAdditionalNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [createdCode, setCreatedCode] = useState<string | null>(null);
+  const [createdInfo, setCreatedInfo] = useState<{
+    code: string;
+    matchesCount: number;
+  } | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    setCreatedCode(null);
+    setCreatedInfo(null);
     setLoading(true);
     try {
       const res = await fetch("/api/requirements", {
@@ -60,8 +66,10 @@ export function RequirementsClient({ items }: { items: RequirementItem[] }) {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Failed to submit requirement.");
-      setCreatedCode(json.requirementCode);
-      setPreferredCity("");
+      setCreatedInfo({
+        code: json.requirementCode,
+        matchesCount: json.matchesCount ?? 0,
+      });
       setPreferredLocality("");
       setBudgetMax("");
       setAdditionalNotes("");
@@ -80,16 +88,21 @@ export function RequirementsClient({ items }: { items: RequirementItem[] }) {
           <CardHeader>
             <CardTitle>Submit Property Requirement</CardTitle>
             <CardDescription>
-              Your identity remains confidential. Admin matches requirements against verified inventory.
+              Your identity remains confidential. Matching public-safe listings appear automatically below.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {error && <AlertBanner variant="error">{error}</AlertBanner>}
-            {createdCode && (
+            {createdInfo && (
               <AlertBanner variant="success">
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4" />
-                  Requirement submitted! ID: <strong className="font-mono">{createdCode}</strong>
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>
+                    Requirement <strong className="font-mono">{createdInfo.code}</strong> saved!{" "}
+                    {createdInfo.matchesCount > 0
+                      ? `${createdInfo.matchesCount} matching listing(s) found.`
+                      : "Admin will notify you when matching inventory is listed."}
+                  </span>
                 </span>
               </AlertBanner>
             )}
@@ -124,7 +137,7 @@ export function RequirementsClient({ items }: { items: RequirementItem[] }) {
                   type="number"
                   min={1}
                   required
-                  placeholder="e.g., 15000000"
+                  placeholder="e.g., 7500000"
                   value={budgetMax}
                   onChange={(e) => setBudgetMax(e.target.value)}
                 />
@@ -176,38 +189,78 @@ export function RequirementsClient({ items }: { items: RequirementItem[] }) {
       </div>
 
       <div className="space-y-4 lg:col-span-7">
-        <h2 className="text-lg font-semibold text-slate-900">My Submitted Requirements</h2>
+        <h2 className="text-lg font-semibold text-slate-900">
+          My Requirements &amp; Matched Listings
+        </h2>
         {items.length === 0 ? (
           <EmptyState
             icon={<ClipboardList className="h-6 w-6" />}
             title="No requirements submitted yet"
-            description="Submit a buy or rent requirement to receive admin-curated property matches."
+            description="Submit a buy or rent requirement to see matching public-safe listings automatically."
           />
         ) : (
           items.map((item) => (
             <Card key={item.id}>
-              <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-5">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-slate-600">
-                      {item.requirement_code}
-                    </span>
-                    <Badge variant="bronze">{item.type}</Badge>
-                    <Badge variant={item.status === "matched" ? "success" : "warning"}>
-                      {item.status.replace("_", " ")}
-                    </Badge>
+              <CardContent className="space-y-3 pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-semibold text-slate-600">
+                        {item.requirement_code}
+                      </span>
+                      <Badge variant="bronze">{item.type}</Badge>
+                      <Badge variant={item.matches.length > 0 ? "success" : "warning"}>
+                        {item.matches.length > 0
+                          ? `${item.matches.length} matched`
+                          : item.status.replace("_", " ")}
+                      </Badge>
+                    </div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {item.preferred_locality
+                        ? `${item.preferred_locality}, ${item.preferred_city}`
+                        : item.preferred_city}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Up to {formatPrice(Number(item.budget_max))} •{" "}
+                      {CATEGORY_LABELS[item.property_category as keyof typeof CATEGORY_LABELS] ||
+                        item.property_category}
+                    </p>
                   </div>
-                  <p className="text-sm font-semibold text-slate-900">
-                    {item.preferred_locality
-                      ? `${item.preferred_locality}, ${item.preferred_city}`
-                      : item.preferred_city}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Up to {formatPrice(Number(item.budget_max))} •{" "}
-                    {CATEGORY_LABELS[item.property_category as keyof typeof CATEGORY_LABELS] ||
-                      item.property_category}
-                  </p>
                 </div>
+
+                {item.matches.length > 0 && (
+                  <div className="space-y-2 border-t border-slate-100 pt-3">
+                    <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#9A7B4F]">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Matching Properties (Owner Identity Protected)
+                    </p>
+                    {item.matches.map((m) => (
+                      <div
+                        key={m.propertyId}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs"
+                      >
+                        <div>
+                          <span className="font-mono font-semibold text-slate-700">
+                            {m.publicListingId}
+                          </span>{" "}
+                          — <strong>{m.title}</strong> ({m.locality}, {m.city}) •{" "}
+                          {formatPrice(m.askingPrice)}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge variant={m.score >= 70 ? "success" : "warning"}>
+                            {m.score}% match
+                          </Badge>
+                          <Link
+                            href={`/properties/${m.propertyId}`}
+                            className="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
+                          >
+                            View Property
+                          </Link>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           ))

@@ -3,6 +3,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUserContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { PUBLIC_PROPERTY_SELECT } from "@/lib/privacy/sanitize";
+import {
+  calculatePropertyMatchScore,
+  type MatchableRequirement,
+} from "@/lib/matching/scoreEngine";
+import type { PublicProperty } from "@/types/database";
 import {
   AdminMatchingClient,
   type AdminRequirementRow,
@@ -22,7 +28,7 @@ export default async function AdminMatchingPage() {
   if (!ctx.isInternalStaff) redirect("/dashboard");
 
   const supabase = await createClient();
-  const [buyerRes, tenantRes] = supabase
+  const [buyerRes, tenantRes, propsRes] = supabase
     ? await Promise.all([
         supabase
           .from("buyer_requirements")
@@ -34,13 +40,36 @@ export default async function AdminMatchingPage() {
           .select("*")
           .order("created_at", { ascending: false })
           .limit(30),
+        supabase
+          .from("properties")
+          .select(PUBLIC_PROPERTY_SELECT)
+          .eq("status", "published")
+          .is("deleted_at", null)
+          .limit(100),
       ])
-    : [{ data: [] }, { data: [] }];
+    : [{ data: [] }, { data: [] }, { data: [] }];
 
-  const requirements: AdminRequirementRow[] = [
+  const publishedProps = (propsRes.data ?? []) as PublicProperty[];
+
+  const rawRequirements = [
     ...(buyerRes.data ?? []).map((b) => ({ ...b, type: "buyer" as const })),
     ...(tenantRes.data ?? []).map((t) => ({ ...t, type: "tenant" as const })),
-  ];
+  ].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+
+  const requirements: AdminRequirementRow[] = rawRequirements.map((req) => {
+    const expectedIntent = req.type === "tenant" ? "rent" : "sale";
+    const suggestedMatches = publishedProps
+      .filter((p) => p.intent === expectedIntent)
+      .map((p) => calculatePropertyMatchScore(req as MatchableRequirement, p))
+      .filter((m) => m.score >= 30)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 5);
+
+    return {
+      ...req,
+      suggestedMatches,
+    };
+  });
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
@@ -50,7 +79,7 @@ export default async function AdminMatchingPage() {
             Admin Requirement Matching Engine
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Match buyer and tenant requirements against published inventory with weighted scoring.
+            Suggested property matches are calculated automatically against live inventory.
           </p>
         </div>
         <Link

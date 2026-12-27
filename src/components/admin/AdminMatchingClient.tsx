@@ -19,6 +19,7 @@ export interface AdminRequirementRow {
   property_category: string;
   bedrooms: number | null;
   status: string;
+  suggestedMatches?: MatchResult[];
 }
 
 export function AdminMatchingClient({
@@ -27,7 +28,13 @@ export function AdminMatchingClient({
   requirements: AdminRequirementRow[];
 }) {
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [matchesByReq, setMatchesByReq] = useState<Record<string, MatchResult[]>>({});
+  const [matchesByReq, setMatchesByReq] = useState<Record<string, MatchResult[]>>(() => {
+    const initial: Record<string, MatchResult[]> = {};
+    for (const r of requirements) {
+      if (r.suggestedMatches) initial[r.id] = r.suggestedMatches;
+    }
+    return initial;
+  });
   const [error, setError] = useState<string | null>(null);
 
   async function runMatch(req: AdminRequirementRow) {
@@ -91,13 +98,13 @@ export function AdminMatchingClient({
                   </p>
                 </div>
 
-                <Button
+                  <Button
                   size="sm"
                   isLoading={busyId === req.id}
                   leftIcon={<Sparkles className="h-3.5 w-3.5" />}
                   onClick={() => runMatch(req)}
                 >
-                  Find Matching Properties
+                  Save / Refresh Matches
                 </Button>
               </div>
 

@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { PUBLIC_PROPERTY_SELECT } from "@/lib/privacy/sanitize";
+import {
+  calculatePropertyMatchScore,
+  type MatchableRequirement,
+} from "@/lib/matching/scoreEngine";
+import type { PropertyCategory, PublicProperty } from "@/types/database";
 
 interface RequirementBody {
   requirementType: "buyer" | "tenant";
@@ -39,6 +45,35 @@ export async function POST(request: Request) {
 
   const table =
     body.requirementType === "tenant" ? "tenant_requirements" : "buyer_requirements";
+  const expectedIntent = body.requirementType === "tenant" ? "rent" : "sale";
+
+  // Auto-match against published public-safe properties
+  const { data: propsData } = await supabase
+    .from("properties")
+    .select(PUBLIC_PROPERTY_SELECT)
+    .eq("status", "published")
+    .eq("intent", expectedIntent)
+    .is("deleted_at", null)
+    .limit(100);
+
+  const matchReq: MatchableRequirement = {
+    preferred_city: body.preferredCity.trim(),
+    preferred_locality: body.preferredLocality?.trim() || null,
+    budget_min: body.budgetMin ?? null,
+    budget_max: Number(body.budgetMax),
+    property_category: (body.propertyCategory || "residential_apartment") as PropertyCategory,
+    bedrooms: body.bedrooms ?? null,
+    min_area_sqft: body.minAreaSqft ?? null,
+    furnishing: body.furnishing || null,
+  };
+
+  const matches = ((propsData ?? []) as PublicProperty[])
+    .map((p) => calculatePropertyMatchScore(matchReq, p))
+    .filter((m) => m.score >= 40)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5);
+
+  const initialStatus = matches.length > 0 ? "matched" : "submitted";
 
   const { data, error } = await supabase
     .from(table)
@@ -54,7 +89,7 @@ export async function POST(request: Request) {
       furnishing: body.furnishing || null,
       timeline: body.timeline?.trim() || null,
       additional_notes: body.additionalNotes?.trim() || null,
-      status: "submitted",
+      status: initialStatus,
     })
     .select("id, requirement_code")
     .single();
@@ -71,11 +106,15 @@ export async function POST(request: Request) {
     action: `${body.requirementType}_requirement_submitted`,
     entity_type: table,
     entity_id: data.id,
-    metadata: { requirement_code: data.requirement_code },
+    metadata: {
+      requirement_code: data.requirement_code,
+      auto_matches_found: matches.length,
+    },
   });
 
   return NextResponse.json({
     id: data.id,
     requirementCode: data.requirement_code,
+    matchesCount: matches.length,
   });
 }
