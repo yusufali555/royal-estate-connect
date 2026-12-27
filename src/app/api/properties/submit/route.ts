@@ -109,6 +109,34 @@ export async function POST(request: Request) {
   const initialStatus = isCleanForAutoPublish ? "published" : "submitted";
   const publishedAt = isCleanForAutoPublish ? new Date().toISOString() : null;
 
+  // Soft duplicate check (Admin-only note, NEVER blocks auto-publish for nearby properties)
+  let softDuplicateNote: string | null = null;
+  const { data: sameUserMatch } = await supabase
+    .from("properties")
+    .select("public_listing_id")
+    .eq("created_by", user.id)
+    .ilike("title", body.title.trim())
+    .is("deleted_at", null)
+    .limit(1)
+    .maybeSingle();
+
+  if (sameUserMatch?.public_listing_id) {
+    softDuplicateNote = `Soft Duplicate Note: Same user previously submitted "${body.title.trim()}" (${sameUserMatch.public_listing_id}).`;
+  } else if (body.ownerMobile?.trim() && body.fullAddress?.trim()) {
+    const { data: sameOwnerAddr } = await supabase
+      .from("property_private_details")
+      .select("property_id")
+      .eq("owner_mobile", body.ownerMobile.trim())
+      .ilike("full_address", body.fullAddress.trim())
+      .limit(1)
+      .maybeSingle();
+
+    if (sameOwnerAddr?.property_id) {
+      softDuplicateNote =
+        "Soft Duplicate Note: Exact same owner mobile + full address already exists on another submission.";
+    }
+  }
+
   const extractedCoords = extractCoordsFromGoogleMapsUrl(body.googleMapsLink);
 
   const { data: property, error: propError } = await supabase
@@ -208,9 +236,14 @@ export async function POST(request: Request) {
       submitted_by: user.id,
       status: initialStatus,
       leakage_flags: leakageFlags,
-      admin_notes: isCleanForAutoPublish
-        ? "Auto-published (passed automated privacy check). Pending Admin Verified badge."
-        : null,
+      admin_notes: [
+        isCleanForAutoPublish
+          ? "Auto-published (passed automated privacy check). Pending Admin Verified badge."
+          : null,
+        softDuplicateNote,
+      ]
+        .filter(Boolean)
+        .join(" | ") || null,
     })
     .select("submission_code")
     .single();
