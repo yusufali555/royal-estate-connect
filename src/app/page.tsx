@@ -275,6 +275,35 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Slim 1-Row REX Meaning Strip */}
+      <section className="border-b border-slate-200 bg-[#FAF9F6]">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-6 gap-y-2 px-4 py-3 text-xs sm:px-6 lg:px-8">
+          <div className="inline-flex items-center gap-2 font-semibold text-slate-900">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand/app-icon.png"
+              alt={brandConfig.shortName}
+              className="h-5 w-5 rounded-md object-cover"
+            />
+            <span className="tracking-wider">{brandConfig.shortName}</span>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-slate-700">
+            <span>
+              <strong className="font-serif text-[#9A7B4F]">R</strong> · Royal
+            </span>
+            <span className="text-slate-300">|</span>
+            <span>
+              <strong className="font-serif text-[#9A7B4F]">E</strong> · Estate
+            </span>
+            <span className="text-slate-300">|</span>
+            <span>
+              <strong className="font-serif text-[#9A7B4F]">X</strong> · Exchange,
+              Connections &amp; Opportunities
+            </span>
+          </div>
+        </div>
+      </section>
+
       {/* Categories: For Sale, Rent, Residential, Land, Shops, Warehouses, etc. */}
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
