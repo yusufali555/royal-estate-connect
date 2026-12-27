@@ -5,10 +5,12 @@ import {
   CalendarClock,
   Check,
   Copy,
+  ExternalLink,
   MessageCircle,
   Plus,
   Trash2,
   UserPlus,
+  Users,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -58,6 +60,7 @@ type DayScope = "tomorrow" | "today" | "upcoming";
 
 const STORAGE_CONTACTS_KEY = "rex_wa_briefing_contacts_v1";
 const STORAGE_LAST_NUMBER_KEY = "rex_wa_briefing_last_number_v1";
+const STORAGE_GROUP_LINK_KEY = "rex_wa_briefing_group_link_v1";
 
 function toIstDateKey(isoOrDate: string | Date): string {
   const date = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
@@ -191,13 +194,15 @@ export function AdminWhatsAppBriefing({
   tomorrowKey,
 }: AdminWhatsAppBriefingProps) {
   const [scope, setScope] = useState<DayScope>("tomorrow");
-  const [phoneInput, setPhoneInput] = useState<string>(() => teamContacts[0]?.phone ?? "");
+  const [phoneInput, setPhoneInput] = useState<string>("");
+  const [groupLink, setGroupLink] = useState<string>("");
   const [customContacts, setCustomContacts] = useState<BriefingContact[]>([]);
   const [editedMessage, setEditedMessage] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [newName, setNewName] = useState("");
   const [newPhone, setNewPhone] = useState("");
   const [copied, setCopied] = useState(false);
+  const [groupOpened, setGroupOpened] = useState(false);
 
   const generatedMessage = useMemo(
     () => buildBriefingMessage(scope, visits, openEnquiries, todayKey, tomorrowKey),
@@ -220,6 +225,10 @@ export function AdminWhatsAppBriefing({
         const lastPhone = window.localStorage.getItem(STORAGE_LAST_NUMBER_KEY);
         if (lastPhone) {
           setPhoneInput(lastPhone);
+        }
+        const savedGroup = window.localStorage.getItem(STORAGE_GROUP_LINK_KEY);
+        if (savedGroup) {
+          setGroupLink(savedGroup);
         }
       } catch {
         // Ignore storage errors
@@ -244,6 +253,32 @@ export function AdminWhatsAppBriefing({
     } catch {
       // Ignore storage errors
     }
+  };
+
+  const handleGroupLinkChange = (val: string) => {
+    setGroupLink(val);
+    try {
+      window.localStorage.setItem(STORAGE_GROUP_LINK_KEY, val);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const trimmedGroupLink = groupLink.trim();
+  const hasValidGroupLink =
+    trimmedGroupLink.startsWith("https://chat.whatsapp.com/") ||
+    trimmedGroupLink.startsWith("https://wa.me/");
+
+  const handleCopyAndOpenGroup = async () => {
+    if (!hasValidGroupLink) return;
+    try {
+      await navigator.clipboard.writeText(messageText);
+      setGroupOpened(true);
+      setTimeout(() => setGroupOpened(false), 3000);
+    } catch {
+      // Clipboard may fail on non-HTTPS localhost; still open group
+    }
+    window.open(trimmedGroupLink, "_blank", "noopener,noreferrer");
   };
 
   const handleAddContact = (e: React.FormEvent) => {
@@ -471,6 +506,40 @@ export function AdminWhatsAppBriefing({
               })}
             </div>
           )}
+          {/* Saved WhatsApp Group Link */}
+          <div className="space-y-1.5 border-t border-slate-100 pt-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor="wa-group-link"
+                className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600"
+              >
+                <Users className="h-3.5 w-3.5 text-emerald-700" />
+                Saved WhatsApp Group Link (Optional)
+              </label>
+              {groupLink && (
+                <button
+                  type="button"
+                  onClick={() => handleGroupLinkChange("")}
+                  className="text-xs font-medium text-slate-400 hover:text-red-600"
+                >
+                  Remove Group Link
+                </button>
+              )}
+            </div>
+            <input
+              id="wa-group-link"
+              type="url"
+              value={groupLink}
+              onChange={(e) => handleGroupLinkChange(e.target.value)}
+              placeholder="Paste your WhatsApp group invite link (https://chat.whatsapp.com/...)"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none"
+            />
+            {trimmedGroupLink && !hasValidGroupLink && (
+              <p className="text-[11px] text-amber-700">
+                Enter a valid WhatsApp group link starting with https://chat.whatsapp.com/
+              </p>
+            )}
+          </div>
         </div>
 
         {/* Editable Briefing Preview */}
@@ -524,6 +593,16 @@ export function AdminWhatsAppBriefing({
                 </>
               )}
             </button>
+            {hasValidGroupLink && (
+              <button
+                type="button"
+                onClick={handleCopyAndOpenGroup}
+                className="inline-flex items-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800"
+              >
+                <ExternalLink className="h-3.5 w-3.5 text-[#9A7B4F]" />
+                {groupOpened ? "Copied! Paste in Group" : "Copy & Open Group"}
+              </button>
+            )}
             <a
               href={whatsappHref}
               target="_blank"
