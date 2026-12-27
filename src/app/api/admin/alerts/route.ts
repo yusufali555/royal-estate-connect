@@ -59,6 +59,7 @@ export async function GET() {
     supabase
       .from("profiles")
       .select("id", { count: "exact", head: true })
+      .is("deleted_at", null)
       .gte("created_at", since24h),
     supabase
       .from("enquiries")

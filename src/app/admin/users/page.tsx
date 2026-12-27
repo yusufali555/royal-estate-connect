@@ -84,7 +84,9 @@ export default async function AdminUsersPage({
     roles: rolesByUser.get(p.id) ?? [],
   }));
 
-  const brokers: BrokerDirectoryRow[] = (brokersRes.data ?? []).map((b) => {
+  const brokers: BrokerDirectoryRow[] = (brokersRes.data ?? [])
+    .filter((b) => profileMap.has(b.user_id))
+    .map((b) => {
     const prof = profileMap.get(b.user_id);
     const rStatus =
       (rolesByUser.get(b.user_id) ?? []).find((r) => r.role === "broker")?.status ||
@@ -126,7 +128,9 @@ export default async function AdminUsersPage({
     }
   }
 
-  const channelPartners: ChannelPartnerDirectoryRow[] = (cpRes.data ?? []).map(
+  const channelPartners: ChannelPartnerDirectoryRow[] = (cpRes.data ?? [])
+    .filter((cp) => profileMap.has(cp.user_id))
+    .map(
     (cp) => {
       const prof = profileMap.get(cp.user_id);
       const rStatus =

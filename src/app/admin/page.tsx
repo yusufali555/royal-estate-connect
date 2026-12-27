@@ -66,7 +66,10 @@ export default async function AdminPage() {
   const [usersRes, publishedRes, pendingPropsRes, pendingEnqRes, dealsRes, agreementsRes] =
     supabase
       ? await Promise.all([
-          supabase.from("profiles").select("id", { count: "exact", head: true }),
+          supabase
+            .from("profiles")
+            .select("id", { count: "exact", head: true })
+            .is("deleted_at", null),
           supabase
             .from("properties")
             .select("id", { count: "exact", head: true })

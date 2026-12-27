@@ -77,6 +77,11 @@ export async function POST(request: Request) {
       .from("user_roles")
       .update({ status: "suspended", approved_by: ctx.userId })
       .eq("user_id", body.userId);
+
+    await Promise.all([
+      supabase.from("brokers").delete().eq("user_id", body.userId),
+      supabase.from("channel_partners").delete().eq("user_id", body.userId),
+    ]);
   }
 
   await supabase.from("audit_logs").insert({
