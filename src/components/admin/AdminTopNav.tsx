@@ -402,7 +402,7 @@ export function AdminTopNav() {
                 const next = e.target.value as AlertSoundPreset;
                 presetRef.current = next;
                 setSoundPreset(next);
-                if (soundEnabled) playAlertSound(next);
+                playAlertSound(next);
               }}
               className="hidden rounded-lg border border-white/15 bg-slate-800 px-2 py-1.5 text-[11px] text-slate-200 focus:outline-none sm:block cursor-pointer"
             >
@@ -432,14 +432,6 @@ export function AdminTopNav() {
               <span className="hidden md:inline">
                 {soundEnabled ? "Sound On" : "Muted"}
               </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => playAlertSound(soundPreset)}
-              className="rounded-lg border border-[#9A7B4F]/40 bg-[#9A7B4F]/20 px-2 py-1.5 text-[11px] font-semibold text-[#E5C99B] hover:bg-[#9A7B4F]/30 cursor-pointer"
-            >
-              Test
             </button>
           </div>
         </div>
