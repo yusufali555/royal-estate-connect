@@ -139,10 +139,10 @@ export default async function AdminPage() {
           .order("created_at", { ascending: false })
           .limit(5),
         supabase
-          .from("profiles")
-          .select("id, full_name, phone")
-          .is("deleted_at", null)
-          .not("phone", "is", null)
+          .from("user_roles")
+          .select("user_id, role, profiles(id, full_name, phone, deleted_at)")
+          .in("role", ["admin", "staff"])
+          .eq("status", "approved")
           .limit(12),
       ])
     : [
@@ -228,14 +228,20 @@ export default async function AdminPage() {
     };
   });
 
-  const teamContacts: BriefingContact[] = (teamProfilesRes.data ?? [])
-    .filter((p) => Boolean(p.phone))
-    .map((p) => ({
-      id: p.id,
-      name: p.full_name || "Member",
-      phone: p.phone as string,
-      source: "team" as const,
-    }));
+  const teamContacts: BriefingContact[] = (teamProfilesRes.data ?? []).flatMap(
+    (row) => {
+      const p = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
+      if (!p || p.deleted_at || !p.phone) return [];
+      return [
+        {
+          id: p.id,
+          name: p.full_name || (row.role === "admin" ? "Admin" : "Staff"),
+          phone: p.phone,
+          source: "team" as const,
+        },
+      ];
+    }
+  );
 
   const totalBrokerageExpected = (agreementsRes.data ?? []).reduce(
     (sum, r) => sum + Number(r.total_agreed_brokerage || 0),
