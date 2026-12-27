@@ -104,6 +104,11 @@ export async function POST(request: Request) {
     description: body.description,
   });
 
+  const isCleanForAutoPublish =
+    leakageFlags.length === 0 && Number(body.askingPrice) >= 1000;
+  const initialStatus = isCleanForAutoPublish ? "published" : "submitted";
+  const publishedAt = isCleanForAutoPublish ? new Date().toISOString() : null;
+
   const extractedCoords = extractCoordsFromGoogleMapsUrl(body.googleMapsLink);
 
   const { data: property, error: propError } = await supabase
@@ -133,7 +138,9 @@ export async function POST(request: Request) {
       locality: body.locality.trim(),
       approx_lat: toApproxCoordinate(extractedCoords.lat),
       approx_lng: toApproxCoordinate(extractedCoords.lng),
-      status: "submitted",
+      status: initialStatus,
+      is_verified: false,
+      published_at: publishedAt,
       created_by: user.id,
       updated_by: user.id,
     })
@@ -188,7 +195,7 @@ export async function POST(request: Request) {
         public_url: m.publicUrl,
         is_watermarked: m.isWatermarked,
         sort_order: idx,
-        is_approved: false,
+        is_approved: isCleanForAutoPublish,
         uploaded_by: user.id,
       }))
     );
@@ -199,15 +206,18 @@ export async function POST(request: Request) {
     .insert({
       property_id: property.id,
       submitted_by: user.id,
-      status: "submitted",
+      status: initialStatus,
       leakage_flags: leakageFlags,
+      admin_notes: isCleanForAutoPublish
+        ? "Auto-published (passed automated privacy check). Pending Admin Verified badge."
+        : null,
     })
     .select("submission_code")
     .single();
 
   await supabase.from("audit_logs").insert({
     actor_id: user.id,
-    action: "property_submitted",
+    action: isCleanForAutoPublish ? "property_auto_published" : "property_submitted",
     entity_type: "properties",
     entity_id: property.id,
     metadata: {
@@ -215,6 +225,7 @@ export async function POST(request: Request) {
       submission_code: submission?.submission_code ?? null,
       lister_type: listerType,
       commission_eligible: commissionEligible,
+      auto_published: isCleanForAutoPublish,
       leakage_flags_count: leakageFlags.length,
     },
   });
@@ -223,6 +234,8 @@ export async function POST(request: Request) {
     propertyId: property.id,
     publicListingId: property.public_listing_id,
     submissionCode: submission?.submission_code ?? "PENDING",
+    autoPublished: isCleanForAutoPublish,
+    status: initialStatus,
     leakageFlagsCount: leakageFlags.length,
   });
 }

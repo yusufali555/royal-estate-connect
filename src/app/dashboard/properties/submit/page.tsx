@@ -33,8 +33,10 @@ export default function SubmitPropertyPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{
+    propertyId: string;
     submissionCode: string;
     publicListingId: string;
+    autoPublished?: boolean;
     leakageFlagsCount: number;
   } | null>(null);
 
@@ -197,7 +199,9 @@ export default function SubmitPropertyPage() {
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <h1 className="text-2xl font-bold text-slate-900">
-              Property Submitted for Admin Review
+              {result.autoPublished
+                ? "Property Published Live!"
+                : "Property Held for Admin Review"}
             </h1>
             <p className="text-sm text-slate-600">
               Submission ID: <strong className="font-mono">{result.submissionCode}</strong>{" "}
@@ -205,16 +209,25 @@ export default function SubmitPropertyPage() {
               <strong className="font-mono">{result.publicListingId}</strong>
             </p>
             <p className="text-xs text-slate-500">
-              Status is <strong>SUBMITTED (Pending Review)</strong>. Your property will
-              be published after Admin review.
+              {result.autoPublished
+                ? "Your listing passed automated privacy checks and is live now. Our Admin team may add the Verified badge after review."
+                : "Status is SUBMITTED (Pending Review). Automated checks flagged it for quick Admin review before publishing."}
             </p>
             {result.leakageFlagsCount > 0 && (
               <AlertBanner variant="warning">
                 Automated privacy check detected {result.leakageFlagsCount} potential
-                contact detail(s) in your title/description and flagged it for admin review.
+                contact detail(s) in your title/description and held it for admin review.
               </AlertBanner>
             )}
             <div className="flex justify-center gap-3 pt-3">
+              {result.autoPublished && (
+                <Link
+                  href={`/properties/${result.propertyId}`}
+                  className="rounded-lg bg-[#9A7B4F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#866A42]"
+                >
+                  View Live Listing
+                </Link>
+              )}
               <Link
                 href="/dashboard/properties"
                 className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
