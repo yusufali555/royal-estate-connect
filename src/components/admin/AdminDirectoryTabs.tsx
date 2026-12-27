@@ -1,9 +1,18 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Building2, Handshake, Search, ShieldCheck, Users } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  Building2,
+  Handshake,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
-import { EmptyState } from "@/components/ui/States";
+import { Button } from "@/components/ui/Button";
+import { AlertBanner, EmptyState } from "@/components/ui/States";
 import {
   Table,
   TableBody,
@@ -72,21 +81,55 @@ export interface ChannelPartnerDirectoryRow {
 
 export function AdminDirectoryTabs({
   initialTab = "members",
+  currentUserId,
   members,
   brokers,
   owners,
   channelPartners,
 }: {
   initialTab?: DirectoryTabKey;
+  currentUserId: string;
   members: MemberDirectoryRow[];
   brokers: BrokerDirectoryRow[];
   owners: OwnerDirectoryRow[];
   channelPartners: ChannelPartnerDirectoryRow[];
 }) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<DirectoryTabKey>(initialTab);
   const [query, setQuery] = useState("");
+  const [removingKey, setRemovingKey] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const q = query.trim().toLowerCase();
+
+  async function handleRemove(
+    userId: string,
+    scope: "member" | "broker" | "owner" | "channel_partner",
+    displayName: string
+  ) {
+    const confirmed = window.confirm(
+      `Remove "${displayName}" from ${scope.replace("_", " ")}? This action is logged.`
+    );
+    if (!confirmed) return;
+
+    const key = `${scope}:${userId}`;
+    setError(null);
+    setRemovingKey(key);
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, scope }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to remove record.");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error removing record.");
+    } finally {
+      setRemovingKey(null);
+    }
+  }
 
   const filteredMembers = useMemo(
     () =>
@@ -161,6 +204,8 @@ export function AdminDirectoryTabs({
 
   return (
     <div className="space-y-5">
+      {error && <AlertBanner variant="error">{error}</AlertBanner>}
+
       {/* Tabs & Search */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-2">
@@ -222,6 +267,7 @@ export function AdminDirectoryTabs({
                 <TableHead>Roles</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Joined</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -267,6 +313,18 @@ export function AdminDirectoryTabs({
                   <TableCell className="whitespace-nowrap text-xs text-slate-500">
                     {new Date(m.created_at).toLocaleDateString()}
                   </TableCell>
+                  <TableCell>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={m.id === currentUserId}
+                      isLoading={removingKey === `member:${m.id}`}
+                      leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+                      onClick={() => handleRemove(m.id, "member", m.full_name)}
+                    >
+                      Remove
+                    </Button>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -292,6 +350,7 @@ export function AdminDirectoryTabs({
                 <TableHead>Operating Cities</TableHead>
                 <TableHead>Exp.</TableHead>
                 <TableHead>Verification</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -327,6 +386,17 @@ export function AdminDirectoryTabs({
                       {b.verification_status}
                     </Badge>
                   </TableCell>
+                  <TableCell>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      isLoading={removingKey === `broker:${b.user_id}`}
+                      leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+                      onClick={() => handleRemove(b.user_id, "broker", b.full_name)}
+                    >
+                      Remove
+                    </Button>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -352,6 +422,7 @@ export function AdminDirectoryTabs({
                 <TableHead>Role</TableHead>
                 <TableHead>Listings</TableHead>
                 <TableHead>Joined</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -375,6 +446,18 @@ export function AdminDirectoryTabs({
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-xs text-slate-500">
                     {new Date(o.created_at).toLocaleDateString()}
+                  </TableCell>
+                  <TableCell>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={o.id === currentUserId}
+                      isLoading={removingKey === `owner:${o.id}`}
+                      leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+                      onClick={() => handleRemove(o.id, "owner", o.full_name)}
+                    >
+                      Remove
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))}
@@ -400,6 +483,7 @@ export function AdminDirectoryTabs({
                 <TableHead>RERA No.</TableHead>
                 <TableHead>Operating Cities</TableHead>
                 <TableHead>Verification</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -431,6 +515,19 @@ export function AdminDirectoryTabs({
                     >
                       {cp.verification_status}
                     </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      isLoading={removingKey === `channel_partner:${cp.user_id}`}
+                      leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+                      onClick={() =>
+                        handleRemove(cp.user_id, "channel_partner", cp.full_name)
+                      }
+                    >
+                      Remove
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))}

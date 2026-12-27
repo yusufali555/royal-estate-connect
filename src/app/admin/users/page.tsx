@@ -177,6 +177,7 @@ export default async function AdminUsersPage({
 
       <AdminDirectoryTabs
         initialTab={initialTab}
+        currentUserId={ctx.userId}
         members={members}
         brokers={brokers}
         owners={owners}
