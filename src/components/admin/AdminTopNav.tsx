@@ -36,7 +36,20 @@ interface ToastAlert {
   href: string;
 }
 
-function playNotificationChime() {
+export type AlertSoundPreset =
+  | "loud_bell"
+  | "urgent_beep"
+  | "executive_chime"
+  | "desk_siren";
+
+const SOUND_LABELS: Record<AlertSoundPreset, string> = {
+  loud_bell: "Loud Bell",
+  urgent_beep: "Urgent Double Beep",
+  executive_chime: "Loud 4-Note Chime",
+  desk_siren: "Max Desk Alert",
+};
+
+function playAlertSound(preset: AlertSoundPreset) {
   try {
     const AudioCtx =
       window.AudioContext ||
@@ -47,13 +60,19 @@ function playNotificationChime() {
     const ctx = new AudioCtx();
     const now = ctx.currentTime;
 
-    const playTone = (freq: number, start: number, duration: number) => {
+    const tone = (
+      freq: number,
+      start: number,
+      duration: number,
+      type: OscillatorType = "triangle",
+      peakGain = 0.45
+    ) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = "sine";
+      osc.type = type;
       osc.frequency.setValueAtTime(freq, start);
       gain.gain.setValueAtTime(0.001, start);
-      gain.gain.exponentialRampToValueAtTime(0.14, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(peakGain, start + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -61,8 +80,26 @@ function playNotificationChime() {
       osc.stop(start + duration);
     };
 
-    playTone(587.33, now, 0.16); // D5
-    playTone(880.0, now + 0.12, 0.24); // A5
+    if (preset === "loud_bell") {
+      tone(880, now, 0.25, "triangle", 0.5);
+      tone(1318.5, now, 0.25, "sine", 0.35);
+      tone(1046.5, now + 0.2, 0.35, "triangle", 0.5);
+    } else if (preset === "urgent_beep") {
+      tone(987.77, now, 0.14, "square", 0.35);
+      tone(987.77, now + 0.18, 0.14, "square", 0.35);
+      tone(1318.5, now + 0.36, 0.24, "square", 0.4);
+    } else if (preset === "executive_chime") {
+      tone(523.25, now, 0.16, "triangle", 0.45);
+      tone(659.25, now + 0.11, 0.16, "triangle", 0.45);
+      tone(783.99, now + 0.22, 0.16, "triangle", 0.45);
+      tone(1046.5, now + 0.33, 0.32, "triangle", 0.5);
+    } else {
+      // desk_siren (Max)
+      tone(880, now, 0.18, "sawtooth", 0.45);
+      tone(1174.66, now + 0.18, 0.18, "sawtooth", 0.45);
+      tone(880, now + 0.36, 0.18, "sawtooth", 0.45);
+      tone(1174.66, now + 0.54, 0.26, "sawtooth", 0.5);
+    }
   } catch {
     // Browser may block autoplay before first user interaction.
   }
@@ -79,9 +116,11 @@ export function AdminTopNav() {
     users: 0,
   });
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [soundPreset, setSoundPreset] = useState<AlertSoundPreset>("loud_bell");
   const [toasts, setToasts] = useState<ToastAlert[]>([]);
 
   const soundRef = useRef(soundEnabled);
+  const presetRef = useRef<AlertSoundPreset>(soundPreset);
 
   const lastSeenRef = useRef<{
     enquiryId: string | null;
@@ -98,7 +137,7 @@ export function AdminTopNav() {
   const pushToast = useCallback((toast: ToastAlert) => {
     setToasts((prev) => [toast, ...prev].slice(0, 3));
     if (soundRef.current) {
-      playNotificationChime();
+      playAlertSound(presetRef.current);
     }
   }, []);
 
@@ -355,26 +394,54 @@ export function AdminTopNav() {
             })}
           </nav>
 
-          <button
-            type="button"
-            onClick={() => {
-              const next = !soundEnabled;
-              soundRef.current = next;
-              setSoundEnabled(next);
-              if (next) playNotificationChime();
-            }}
-            title={soundEnabled ? "Mute alert sounds" : "Enable alert sounds"}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 cursor-pointer"
-          >
-            {soundEnabled ? (
-              <Volume2 className="h-3.5 w-3.5 text-[#D6B88C]" />
-            ) : (
-              <VolumeX className="h-3.5 w-3.5 text-slate-400" />
-            )}
-            <span className="hidden sm:inline">
-              {soundEnabled ? "Sound On" : "Muted"}
-            </span>
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <select
+              aria-label="Notification sound preset"
+              value={soundPreset}
+              onChange={(e) => {
+                const next = e.target.value as AlertSoundPreset;
+                presetRef.current = next;
+                setSoundPreset(next);
+                if (soundEnabled) playAlertSound(next);
+              }}
+              className="hidden rounded-lg border border-white/15 bg-slate-800 px-2 py-1.5 text-[11px] text-slate-200 focus:outline-none sm:block cursor-pointer"
+            >
+              {Object.entries(SOUND_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => {
+                const next = !soundEnabled;
+                soundRef.current = next;
+                setSoundEnabled(next);
+                if (next) playAlertSound(soundPreset);
+              }}
+              title={soundEnabled ? "Mute alert sounds" : "Enable alert sounds"}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 cursor-pointer"
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-3.5 w-3.5 text-[#D6B88C]" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5 text-slate-400" />
+              )}
+              <span className="hidden md:inline">
+                {soundEnabled ? "Sound On" : "Muted"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => playAlertSound(soundPreset)}
+              className="rounded-lg border border-[#9A7B4F]/40 bg-[#9A7B4F]/20 px-2 py-1.5 text-[11px] font-semibold text-[#E5C99B] hover:bg-[#9A7B4F]/30 cursor-pointer"
+            >
+              Test
+            </button>
+          </div>
         </div>
       </div>
 
