@@ -503,30 +503,40 @@ export default async function HomePage() {
       {/* 6. Independent Broker & Channel Partner Tabs */}
       <section className="border-y border-slate-200 bg-white py-14">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 md:grid-cols-2 lg:px-8">
-          <Card className="border-slate-900 bg-slate-900 text-white">
-            <CardContent className="space-y-4 pt-6">
-              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/10">
-                <Handshake className="h-5 w-5 text-[#D6B88C]" />
+          <div className="rounded-2xl border border-[#0F172A] bg-[#0F172A] p-6 text-white shadow-sm">
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/10">
+                  <Handshake className="h-5 w-5 text-[#E5C99B]" />
+                </div>
+                <span className="rounded-full border border-[#E5C99B]/30 bg-white/10 px-3 py-1 text-xs font-semibold text-[#E5C99B]">
+                  Brokers &amp; Referrers
+                </span>
               </div>
-              <h2 className="text-xl font-bold">Independent Broker Network</h2>
-              <p className="text-sm leading-relaxed text-slate-300">
+              <h2 className="text-xl font-bold text-white">Independent Broker Network</h2>
+              <p className="text-sm leading-relaxed text-slate-200">
                 Independent brokers and referrers collaborate securely on shared inventory
                 and buyer mandates with documented brokerage splits, Deal IDs, and
                 protected client identities.
               </p>
               <Link
                 href="/register?role=broker"
-                className="inline-flex items-center gap-2 text-xs font-semibold text-[#D6B88C] hover:underline"
+                className="inline-flex items-center gap-2 text-xs font-semibold text-[#E5C99B] hover:underline"
               >
                 Join as Independent Broker <ArrowRight className="h-3.5 w-3.5" />
               </Link>
-            </CardContent>
-          </Card>
+            </div>
+          </div>
 
           <Card>
             <CardContent className="space-y-4 pt-6">
-              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100">
-                <Building2 className="h-5 w-5 text-slate-900" />
+              <div className="flex items-center gap-3">
+                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100">
+                  <Building2 className="h-5 w-5 text-slate-900" />
+                </div>
+                <span className="rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                  Builders &amp; Channel Partners
+                </span>
               </div>
               <h2 className="text-xl font-bold text-slate-900">
                 Builder &amp; Channel Partner Hub
