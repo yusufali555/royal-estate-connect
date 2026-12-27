@@ -45,9 +45,10 @@ export const REGISTERABLE_ROLES: {
   },
   {
     value: "broker",
-    label: "Independent Broker",
-    description: "Collaborate on partnership deals, share mandates, and manage brokerage splits.",
-    requiresApproval: true,
+    label: "Broker / Property Referrer (Earn Side Income)",
+    description:
+      "No RERA or office required. Anyone with property details can list and earn commission on closed deals.",
+    requiresApproval: false,
   },
   {
     value: "channel_partner",

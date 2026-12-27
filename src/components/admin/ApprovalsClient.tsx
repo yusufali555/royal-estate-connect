@@ -17,6 +17,12 @@ export interface AdminSubmissionItem {
   leakage_flags: LeakageFlag[];
   admin_notes: string | null;
   created_at: string;
+  submitter: {
+    id: string;
+    full_name: string;
+    email: string;
+    phone: string | null;
+  } | null;
   property: {
     id: string;
     public_listing_id: string;
@@ -29,10 +35,13 @@ export interface AdminSubmissionItem {
     category: string;
   } | null;
   private_details: {
-    owner_legal_name: string;
-    owner_mobile: string;
+    lister_type?: string;
+    commission_eligible?: boolean;
+    owner_legal_name: string | null;
+    owner_mobile: string | null;
     owner_email: string | null;
-    full_address: string;
+    full_address: string | null;
+    google_maps_link?: string | null;
     relationship_to_property: string;
   } | null;
   documents: {
@@ -167,16 +176,41 @@ export function ApprovalsClient({ items }: { items: AdminSubmissionItem[] }) {
             )}
 
             {item.private_details && (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
-                <p className="mb-1.5 flex items-center gap-1.5 font-semibold text-slate-900">
-                  <Lock className="h-3.5 w-3.5 text-[#9A7B4F]" />
-                  Private Ownership &amp; Address (Staff Only)
-                </p>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 font-semibold text-slate-900">
+                    <Lock className="h-3.5 w-3.5 text-[#9A7B4F]" />
+                    Private Submitter &amp; Ownership Details (Staff Only)
+                  </p>
+                  <Badge
+                    variant={
+                      item.private_details.commission_eligible ? "bronze" : "neutral"
+                    }
+                  >
+                    {item.private_details.lister_type === "broker_referrer"
+                      ? "Broker / Referrer (Commission Eligible)"
+                      : "Property Owner (No Commission)"}
+                  </Badge>
+                </div>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  <p>Owner: {item.private_details.owner_legal_name}</p>
-                  <p>Mobile: {item.private_details.owner_mobile}</p>
-                  <p>Relationship: {item.private_details.relationship_to_property}</p>
-                  <p>Full Address: {item.private_details.full_address}</p>
+                  {item.submitter && (
+                    <p>
+                      <strong>Submitted By:</strong> {item.submitter.full_name} (
+                      {item.submitter.phone || item.submitter.email})
+                    </p>
+                  )}
+                  <p>
+                    <strong>Owner Name:</strong>{" "}
+                    {item.private_details.owner_legal_name || "Not provided (contact submitter)"}
+                  </p>
+                  <p>
+                    <strong>Owner Mobile:</strong>{" "}
+                    {item.private_details.owner_mobile || "Not provided"}
+                  </p>
+                  <p>
+                    <strong>Full Address:</strong>{" "}
+                    {item.private_details.full_address || "Not provided"}
+                  </p>
                 </div>
               </div>
             )}

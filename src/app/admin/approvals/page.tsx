@@ -25,15 +25,18 @@ export default async function AdminApprovalsPage() {
     ? await supabase
         .from("property_submissions")
         .select(
-          "id, submission_code, status, leakage_flags, admin_notes, created_at, property_id, properties(id, public_listing_id, title, description, city, locality, asking_price, intent, category)"
+          "id, submission_code, submitted_by, status, leakage_flags, admin_notes, created_at, property_id, properties(id, public_listing_id, title, description, city, locality, asking_price, intent, category)"
         )
         .order("created_at", { ascending: false })
         .limit(50)
     : { data: [] };
 
   const propertyIds = (rows ?? []).map((r) => r.property_id).filter(Boolean);
+  const submitterIds = Array.from(
+    new Set((rows ?? []).map((r) => r.submitted_by).filter(Boolean))
+  );
 
-  const [privRes, docsRes] =
+  const [privRes, docsRes, submittersRes] =
     supabase && propertyIds.length > 0
       ? await Promise.all([
           supabase
@@ -44,11 +47,20 @@ export default async function AdminApprovalsPage() {
             .from("property_documents")
             .select("id, property_id, file_name, storage_path")
             .in("property_id", propertyIds),
+          submitterIds.length > 0
+            ? supabase
+                .from("profiles")
+                .select("id, full_name, email, phone")
+                .in("id", submitterIds)
+            : Promise.resolve({ data: [] }),
         ])
-      : [{ data: [] }, { data: [] }];
+      : [{ data: [] }, { data: [] }, { data: [] }];
 
   const privMap = new Map(
     (privRes.data ?? []).map((p) => [p.property_id, p])
+  );
+  const submitterMap = new Map(
+    (submittersRes.data ?? []).map((s) => [s.id, s])
   );
   const docsMap = new Map<string, { id: string; file_name: string; storage_path: string }[]>();
   for (const d of docsRes.data ?? []) {
@@ -64,6 +76,7 @@ export default async function AdminApprovalsPage() {
     leakage_flags: Array.isArray(r.leakage_flags) ? r.leakage_flags : [],
     admin_notes: r.admin_notes,
     created_at: r.created_at,
+    submitter: submitterMap.get(r.submitted_by) ?? null,
     property: Array.isArray(r.properties) ? r.properties[0] : r.properties,
     private_details: privMap.get(r.property_id) ?? null,
     documents: docsMap.get(r.property_id) ?? [],
@@ -75,7 +88,7 @@ export default async function AdminApprovalsPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Property Approvals Queue</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Review submissions, automated leakage flags, private ownership docs, and publish approved listings.
+            Review submissions, automated leakage flags, submitter/referrer details, and publish approved listings.
           </p>
         </div>
         <Link

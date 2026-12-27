@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Upload } from "lucide-react";
+import { CheckCircle2, Handshake, Home, Upload } from "lucide-react";
 import { CATEGORY_LABELS } from "@/lib/format/currency";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
@@ -46,10 +46,10 @@ export default function SubmitPropertyPage() {
   const [askingPrice, setAskingPrice] = useState("");
   const [isNegotiable, setIsNegotiable] = useState(true);
 
-  // Specifications
-  const [bedrooms, setBedrooms] = useState("3");
-  const [bathrooms, setBathrooms] = useState("2");
-  const [balconies, setBalconies] = useState("1");
+  // Specifications (all optional for easy listing)
+  const [bedrooms, setBedrooms] = useState("");
+  const [bathrooms, setBathrooms] = useState("");
+  const [balconies, setBalconies] = useState("");
   const [carpetAreaSqft, setCarpetAreaSqft] = useState("");
   const [builtUpAreaSqft, setBuiltUpAreaSqft] = useState("");
   const [plotAreaValue, setPlotAreaValue] = useState("");
@@ -57,8 +57,8 @@ export default function SubmitPropertyPage() {
   const [furnishing, setFurnishing] = useState("semi_furnished");
   const [floorNumber, setFloorNumber] = useState("");
   const [totalFloors, setTotalFloors] = useState("");
-  const [parkingSpaces, setParkingSpaces] = useState("1");
-  const [ageOfProperty, setAgeOfProperty] = useState("1-3 Years");
+  const [parkingSpaces, setParkingSpaces] = useState("0");
+  const [ageOfProperty, setAgeOfProperty] = useState("");
   const [availability, setAvailability] = useState("Ready to Move");
   const [amenities, setAmenities] = useState<string[]>([]);
 
@@ -72,11 +72,11 @@ export default function SubmitPropertyPage() {
   // Media
   const [photoFiles, setPhotoFiles] = useState<File[]>([]);
 
-  // Private Ownership
+  // Lister Role & Optional Owner Info
+  const [listerType, setListerType] = useState<"owner" | "broker_referrer">("broker_referrer");
   const [ownerLegalName, setOwnerLegalName] = useState("");
   const [ownerMobile, setOwnerMobile] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
-  const [relationshipToProperty, setRelationshipToProperty] = useState("Owner");
 
   function toggleAmenity(item: string) {
     setAmenities((prev) =>
@@ -167,10 +167,10 @@ export default function SubmitPropertyPage() {
           fullAddress,
           googleMapsLink,
           amenities,
+          listerType,
           ownerLegalName,
           ownerMobile,
           ownerEmail,
-          relationshipToProperty,
           media: uploadedMedia,
         }),
       });
@@ -206,7 +206,7 @@ export default function SubmitPropertyPage() {
             </p>
             <p className="text-xs text-slate-500">
               Status is <strong>SUBMITTED (Pending Review)</strong>. Your property will
-              not be visible publicly until verified and approved by our Admin team.
+              be published after Admin review.
             </p>
             {result.leakageFlagsCount > 0 && (
               <AlertBanner variant="warning">
@@ -239,11 +239,11 @@ export default function SubmitPropertyPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-[#9A7B4F]">
-            Guided Listing Submission
+            Quick &amp; Easy Listing
           </p>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">Submit a Property</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Step {step} of 4 — Private ownership &amp; exact address fields are never exposed publicly.
+            Step {step} of 4 — Fast submission for property owners, brokers &amp; referrers.
           </p>
         </div>
         <Link
@@ -268,15 +268,15 @@ export default function SubmitPropertyPage() {
           <CardHeader>
             <CardTitle>
               {step === 1 && "1. Basic Property Information"}
-              {step === 2 && "2. Specifications & Amenities"}
-              {step === 3 && "3. Location & Media (Auto-Watermarked)"}
-              {step === 4 && "4. Private Ownership Details"}
+              {step === 2 && "2. Specifications & Amenities (Optional)"}
+              {step === 3 && "3. Location & Photos"}
+              {step === 4 && "4. Confirm Role (Owner vs. Broker / Referrer)"}
             </CardTitle>
             <CardDescription>
               {step === 1 && "Do not include phone numbers, emails, or WhatsApp links in descriptions."}
-              {step === 2 && "Accurate dimensions help Admin match verified buyer requirements."}
-              {step === 3 && "Photos are watermarked automatically; private address & Maps link stay hidden."}
-              {step === 4 && "Strictly restricted to authorized Admin staff."}
+              {step === 2 && "Fill in whatever details you know—all fields on this step are optional."}
+              {step === 3 && "General locality is public; exact address & Maps link stay private."}
+              {step === 4 && "Confirm whether you are the owner or listing as a broker/referrer."}
             </CardDescription>
           </CardHeader>
 
@@ -309,7 +309,7 @@ export default function SubmitPropertyPage() {
 
                 <Input
                   label="Property Title"
-                  placeholder="e.g., Spacious 3BHK Apartment with Park View"
+                  placeholder="e.g., 3BHK Apartment in Juhapura"
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
@@ -317,8 +317,8 @@ export default function SubmitPropertyPage() {
 
                 <Textarea
                   label="Property Description"
-                  rows={4}
-                  placeholder="Describe layout, natural light, connectivity, and society highlights (no phone/email/links)..."
+                  rows={3}
+                  placeholder="Short description of the property (no phone numbers or links)..."
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
@@ -356,6 +356,7 @@ export default function SubmitPropertyPage() {
                     label="Bedrooms"
                     type="number"
                     min={0}
+                    placeholder="e.g., 3"
                     value={bedrooms}
                     onChange={(e) => setBedrooms(e.target.value)}
                   />
@@ -363,6 +364,7 @@ export default function SubmitPropertyPage() {
                     label="Bathrooms"
                     type="number"
                     min={0}
+                    placeholder="e.g., 2"
                     value={bathrooms}
                     onChange={(e) => setBathrooms(e.target.value)}
                   />
@@ -370,6 +372,7 @@ export default function SubmitPropertyPage() {
                     label="Balconies"
                     type="number"
                     min={0}
+                    placeholder="e.g., 1"
                     value={balconies}
                     onChange={(e) => setBalconies(e.target.value)}
                   />
@@ -461,6 +464,7 @@ export default function SubmitPropertyPage() {
                   />
                   <Input
                     label="Age of Property"
+                    placeholder="e.g., 2 Years"
                     value={ageOfProperty}
                     onChange={(e) => setAgeOfProperty(e.target.value)}
                   />
@@ -515,16 +519,15 @@ export default function SubmitPropertyPage() {
                   <Input
                     label="General Locality (Public)"
                     required
-                    placeholder="e.g., Makarba, Sarkhej, Juhapura"
+                    placeholder="e.g., Juhapura, Sarkhej, Makarba"
                     value={locality}
                     onChange={(e) => setLocality(e.target.value)}
                   />
                 </div>
                 <Textarea
-                  label="Private Full Address (Never Shown Publicly)"
-                  required
+                  label="Private Full Address / Landmark (Optional, Never Shown Publicly)"
                   rows={2}
-                  placeholder="Flat/Plot number, Building name, Street, Landmark..."
+                  placeholder="Society / Street / Landmark if known..."
                   value={fullAddress}
                   onChange={(e) => setFullAddress(e.target.value)}
                 />
@@ -540,7 +543,7 @@ export default function SubmitPropertyPage() {
                 <div className="space-y-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
                   <label className="flex items-center gap-2 text-sm font-medium text-slate-800">
                     <Upload className="h-4 w-4 text-[#9A7B4F]" />
-                    Property Photographs (Auto-watermarked &amp; compressed)
+                    Property Photographs (Optional, Auto-watermarked)
                   </label>
                   <input
                     type="file"
@@ -560,43 +563,86 @@ export default function SubmitPropertyPage() {
 
             {step === 4 && (
               <>
-                <AlertBanner variant="info" title="Strict Privacy Protection">
-                  Owner legal name, mobile, and email are stored in restricted tables
-                  accessible only to you and authorized Admin staff.
+                <div className="space-y-2.5">
+                  <p className="text-sm font-semibold text-slate-900">
+                    How are you listing this property? <span className="text-red-600">*</span>
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => setListerType("broker_referrer")}
+                      className={`rounded-xl border p-4 text-left transition cursor-pointer ${
+                        listerType === "broker_referrer"
+                          ? "border-slate-900 bg-slate-900 text-white shadow-sm"
+                          : "border-slate-200 bg-white text-slate-800 hover:border-slate-300"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 font-semibold text-sm">
+                        <Handshake className="h-4 w-4 text-[#D6B88C]" />
+                        I am a Broker / Referrer
+                      </div>
+                      <p
+                        className={`mt-1.5 text-xs leading-relaxed ${
+                          listerType === "broker_referrer" ? "text-slate-300" : "text-slate-500"
+                        }`}
+                      >
+                        Eligible for commission / side income when the deal closes. Owner
+                        details below are optional.
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setListerType("owner")}
+                      className={`rounded-xl border p-4 text-left transition cursor-pointer ${
+                        listerType === "owner"
+                          ? "border-slate-900 bg-slate-900 text-white shadow-sm"
+                          : "border-slate-200 bg-white text-slate-800 hover:border-slate-300"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 font-semibold text-sm">
+                        <Home className="h-4 w-4 text-[#D6B88C]" />
+                        I am the Property Owner
+                      </div>
+                      <p
+                        className={`mt-1.5 text-xs leading-relaxed ${
+                          listerType === "owner" ? "text-slate-300" : "text-slate-500"
+                        }`}
+                      >
+                        Confirming I own this property. Note: Property owners do not receive
+                        referral commission.
+                      </p>
+                    </button>
+                  </div>
+                </div>
+
+                <AlertBanner variant="info">
+                  {listerType === "broker_referrer"
+                    ? "Owner name and mobile number are optional—Admin can contact you directly using your account details."
+                    : "Your contact details remain strictly private from public visitors."}
                 </AlertBanner>
+
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Input
-                    label="Owner Legal Name"
-                    required
+                    label="Owner Name (Optional)"
+                    placeholder="Leave blank if you prefer Admin to contact you"
                     value={ownerLegalName}
                     onChange={(e) => setOwnerLegalName(e.target.value)}
                   />
                   <Input
-                    label="Owner Mobile Number"
+                    label="Owner Mobile Number (Optional)"
                     type="tel"
-                    required
+                    placeholder="Optional"
                     value={ownerMobile}
                     onChange={(e) => setOwnerMobile(e.target.value)}
                   />
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Input
-                    label="Owner Email (Optional)"
-                    type="email"
-                    value={ownerEmail}
-                    onChange={(e) => setOwnerEmail(e.target.value)}
-                  />
-                  <Select
-                    label="Relationship to Property"
-                    value={relationshipToProperty}
-                    onChange={(e) => setRelationshipToProperty(e.target.value)}
-                  >
-                    <option value="Owner">Direct Owner</option>
-                    <option value="Authorized Family Member">Authorized Family Member</option>
-                    <option value="Mandate Broker">Mandate Broker</option>
-                    <option value="Builder Representative">Builder Representative</option>
-                  </Select>
-                </div>
+                <Input
+                  label="Owner Email (Optional)"
+                  type="email"
+                  value={ownerEmail}
+                  onChange={(e) => setOwnerEmail(e.target.value)}
+                />
               </>
             )}
 

@@ -26,13 +26,13 @@ interface SubmitBody {
   state: string;
   city: string;
   locality: string;
-  fullAddress: string;
+  fullAddress?: string;
   googleMapsLink?: string;
   amenities?: string[];
-  ownerLegalName: string;
-  ownerMobile: string;
+  listerType?: "owner" | "broker_referrer";
+  ownerLegalName?: string;
+  ownerMobile?: string;
   ownerEmail?: string;
-  relationshipToProperty: string;
   media?: {
     storagePath: string;
     publicUrl: string;
@@ -78,21 +78,26 @@ export async function POST(request: Request) {
     !body.title ||
     body.title.trim().length < 5 ||
     !body.description ||
-    body.description.trim().length < 20 ||
+    body.description.trim().length < 15 ||
     !body.askingPrice ||
     body.askingPrice <= 0 ||
     !body.state?.trim() ||
     !body.city?.trim() ||
-    !body.locality?.trim() ||
-    !body.fullAddress?.trim() ||
-    !body.ownerLegalName?.trim() ||
-    !body.ownerMobile?.trim()
+    !body.locality?.trim()
   ) {
     return NextResponse.json(
-      { error: "Please complete all required property, location, and ownership fields." },
+      { error: "Please complete property title, description, price, and locality." },
       { status: 400 }
     );
   }
+
+  const listerType =
+    body.listerType === "broker_referrer" ? "broker_referrer" : "owner";
+  const commissionEligible = listerType === "broker_referrer";
+  const relationshipLabel =
+    listerType === "broker_referrer"
+      ? "Broker / Referrer (Commission Eligible)"
+      : "Property Owner (No Commission)";
 
   const leakageFlags = detectContactLeakage({
     title: body.title,
@@ -144,12 +149,14 @@ export async function POST(request: Request) {
 
   const { error: privError } = await supabase.from("property_private_details").insert({
     property_id: property.id,
-    owner_legal_name: body.ownerLegalName.trim(),
-    owner_mobile: body.ownerMobile.trim(),
+    lister_type: listerType,
+    commission_eligible: commissionEligible,
+    owner_legal_name: body.ownerLegalName?.trim() || null,
+    owner_mobile: body.ownerMobile?.trim() || null,
     owner_email: body.ownerEmail?.trim() || null,
-    relationship_to_property: body.relationshipToProperty.trim(),
+    relationship_to_property: relationshipLabel,
     ownership_authorization: true,
-    full_address: body.fullAddress.trim(),
+    full_address: body.fullAddress?.trim() || null,
     google_maps_link: body.googleMapsLink?.trim() || null,
     exact_lat: extractedCoords.lat,
     exact_lng: extractedCoords.lng,
@@ -206,6 +213,8 @@ export async function POST(request: Request) {
     metadata: {
       public_listing_id: property.public_listing_id,
       submission_code: submission?.submission_code ?? null,
+      lister_type: listerType,
+      commission_eligible: commissionEligible,
       leakage_flags_count: leakageFlags.length,
     },
   });
