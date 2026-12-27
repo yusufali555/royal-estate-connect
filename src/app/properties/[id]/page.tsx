@@ -9,6 +9,7 @@ import type { PublicProperty } from "@/types/database";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent } from "@/components/ui/Card";
 import { ApproximateLocationMap } from "@/components/maps/ApproximateLocationMap";
+import { LikePropertyButton } from "@/components/marketplace/LikePropertyButton";
 import { PropertyEnquiryForm } from "@/components/marketplace/PropertyEnquiryForm";
 import { AlertBanner, LoadingState } from "@/components/ui/States";
 
@@ -43,7 +44,7 @@ async function PropertyDetailContent({
 
   const property = data as PublicProperty;
 
-  const [mediaRes, amenitiesRes] = await Promise.all([
+  const [mediaRes, amenitiesRes, authRes] = await Promise.all([
     supabase
       .from("property_media")
       .select("id, media_type, public_url, is_watermarked, sort_order")
@@ -53,7 +54,19 @@ async function PropertyDetailContent({
       .from("property_amenities")
       .select("amenity")
       .eq("property_id", property.id),
+    supabase.auth.getUser(),
   ]);
+
+  let isLiked = false;
+  if (authRes.data.user) {
+    const { data: saved } = await supabase
+      .from("saved_properties")
+      .select("id")
+      .eq("user_id", authRes.data.user.id)
+      .eq("property_id", property.id)
+      .maybeSingle();
+    isLiked = Boolean(saved);
+  }
 
   const photos = (mediaRes.data ?? []).filter((m) => m.public_url);
   const amenities = (amenitiesRes.data ?? []).map((a) => a.amenity);
@@ -74,9 +87,16 @@ async function PropertyDetailContent({
             </Badge>
           )}
         </div>
-        <Link href="/buy" className="text-xs font-semibold text-slate-600 hover:underline">
-          &larr; Back to Listings
-        </Link>
+        <div className="flex items-center gap-3">
+          <LikePropertyButton
+            propertyId={property.id}
+            initialLiked={isLiked}
+            size="md"
+          />
+          <Link href="/buy" className="text-xs font-semibold text-slate-600 hover:underline">
+            &larr; Back to Listings
+          </Link>
+        </div>
       </div>
 
       <div className="grid gap-8 lg:grid-cols-12">

@@ -26,7 +26,7 @@ export default async function RequirementsPage() {
   if (!ctx.userId) redirect("/login?redirectTo=/dashboard/requirements");
 
   const supabase = await createClient();
-  const [buyerRes, tenantRes, propsRes] = supabase
+  const [buyerRes, tenantRes, propsRes, savedRes] = supabase
     ? await Promise.all([
         supabase
           .from("buyer_requirements")
@@ -44,8 +44,14 @@ export default async function RequirementsPage() {
           .eq("status", "published")
           .is("deleted_at", null)
           .limit(100),
+        supabase
+          .from("saved_properties")
+          .select("property_id")
+          .eq("user_id", ctx.userId),
       ])
-    : [{ data: [] }, { data: [] }, { data: [] }];
+    : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
+
+  const likedPropertyIds = (savedRes.data ?? []).map((s) => s.property_id);
 
   const publishedProps = (propsRes.data ?? []) as PublicProperty[];
 
@@ -79,7 +85,7 @@ export default async function RequirementsPage() {
           Submit your criteria privately. Matching public-safe properties appear automatically while owner &amp; buyer identities stay protected.
         </p>
       </div>
-      <RequirementsClient items={items} />
+      <RequirementsClient items={items} likedPropertyIds={likedPropertyIds} />
     </div>
   );
 }

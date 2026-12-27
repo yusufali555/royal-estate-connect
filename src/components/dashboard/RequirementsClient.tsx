@@ -8,6 +8,7 @@ import { CATEGORY_LABELS, formatPrice } from "@/lib/format/currency";
 import type { MatchResult } from "@/lib/matching/scoreEngine";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { LikePropertyButton } from "@/components/marketplace/LikePropertyButton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input, Select, Textarea } from "@/components/ui/FormFields";
 import { AlertBanner, EmptyState } from "@/components/ui/States";
@@ -25,7 +26,14 @@ export interface RequirementItem {
   matches: MatchResult[];
 }
 
-export function RequirementsClient({ items }: { items: RequirementItem[] }) {
+export function RequirementsClient({
+  items,
+  likedPropertyIds = [],
+}: {
+  items: RequirementItem[];
+  likedPropertyIds?: string[];
+}) {
+  const likedSet = new Set(likedPropertyIds);
   const router = useRouter();
   const [requirementType, setRequirementType] = useState<"buyer" | "tenant">("buyer");
   const [preferredCity, setPreferredCity] = useState("Ahmedabad");
@@ -250,6 +258,11 @@ export function RequirementsClient({ items }: { items: RequirementItem[] }) {
                           <Badge variant={m.score >= 70 ? "success" : "warning"}>
                             {m.score}% match
                           </Badge>
+                          <LikePropertyButton
+                            propertyId={m.propertyId}
+                            requirementCode={item.requirement_code}
+                            initialLiked={likedSet.has(m.propertyId)}
+                          />
                           <Link
                             href={`/properties/${m.propertyId}`}
                             className="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
