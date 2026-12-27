@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Inbox } from "lucide-react";
+import { Calendar, Inbox } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -11,6 +11,7 @@ import { AlertBanner, EmptyState } from "@/components/ui/States";
 export interface AdminEnquiryItem {
   id: string;
   enquiry_code: string;
+  property_id?: string | null;
   visitor_name: string;
   visitor_phone: string;
   visitor_email: string | null;
@@ -29,6 +30,9 @@ export function AdminEnquiriesClient({ items }: { items: AdminEnquiryItem[] }) {
   const [statusMap, setStatusMap] = useState<Record<string, string>>({});
   const [notesMap, setNotesMap] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [schedulingId, setSchedulingId] = useState<string | null>(null);
+  const [visitDate, setVisitDate] = useState("");
+  const [visitNotes, setVisitNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   async function handleSave(item: AdminEnquiryItem) {
@@ -49,6 +53,39 @@ export function AdminEnquiriesClient({ items }: { items: AdminEnquiryItem[] }) {
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update enquiry.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleScheduleVisit(item: AdminEnquiryItem) {
+    if (!visitDate) {
+      setError("Please select a date & time for the site visit.");
+      return;
+    }
+    setError(null);
+    setBusyId(item.id);
+    try {
+      const res = await fetch("/api/site-visits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          propertyId: item.property_id,
+          enquiryId: item.id,
+          scheduledFor: visitDate,
+          notes:
+            visitNotes.trim() ||
+            `Site visit for ${item.visitor_name} (${item.enquiry_code})`,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to schedule visit.");
+      setSchedulingId(null);
+      setVisitDate("");
+      setVisitNotes("");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error scheduling site visit.");
     } finally {
       setBusyId(null);
     }
@@ -148,7 +185,43 @@ export function AdminEnquiriesClient({ items }: { items: AdminEnquiryItem[] }) {
               >
                 Save
               </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                leftIcon={<Calendar className="h-3.5 w-3.5" />}
+                onClick={() =>
+                  setSchedulingId(schedulingId === item.id ? null : item.id)
+                }
+              >
+                Schedule Site Visit
+              </Button>
             </div>
+
+            {schedulingId === item.id && (
+              <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:flex-row sm:items-center">
+                <input
+                  type="datetime-local"
+                  value={visitDate}
+                  onChange={(e) => setVisitDate(e.target.value)}
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <input
+                  type="text"
+                  placeholder="Visit notes (optional)..."
+                  value={visitNotes}
+                  onChange={(e) => setVisitNotes(e.target.value)}
+                  className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  isLoading={busyId === item.id}
+                  onClick={() => handleScheduleVisit(item)}
+                >
+                  Confirm Visit
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
       ))}

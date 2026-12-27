@@ -1,0 +1,239 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Building2, CheckCircle2, PauseCircle, Pencil, PlayCircle } from "lucide-react";
+import { formatPrice } from "@/lib/format/currency";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Card, CardContent } from "@/components/ui/Card";
+import { AlertBanner, EmptyState } from "@/components/ui/States";
+
+export interface MySubmissionItem {
+  id: string;
+  submission_code: string;
+  status: string;
+  admin_notes: string | null;
+  property: {
+    id: string;
+    public_listing_id: string;
+    title: string;
+    city: string;
+    locality: string;
+    asking_price: number;
+    intent: "sale" | "rent";
+    status: string;
+  } | null;
+}
+
+export function MyPropertiesClient({ items }: { items: MySubmissionItem[] }) {
+  const router = useRouter();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [priceDraft, setPriceDraft] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function runAction(
+    propertyId: string,
+    action: "update_price" | "pause" | "resume" | "mark_sold" | "mark_rented",
+    askingPrice?: number
+  ) {
+    setError(null);
+    setBusyId(propertyId);
+    try {
+      const res = await fetch("/api/properties/manage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ propertyId, action, askingPrice }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Update failed.");
+      setEditingId(null);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update property.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        icon={<Building2 className="h-6 w-6" />}
+        title="No property submissions yet"
+        description="Submit your first property to publish or begin verification."
+        action={
+          <Link
+            href="/dashboard/properties/submit"
+            className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+          >
+            Submit a Property
+          </Link>
+        }
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {error && <AlertBanner variant="error">{error}</AlertBanner>}
+
+      {items.map((sub) => {
+        const prop = sub.property;
+        if (!prop) return null;
+        const currentStatus = prop.status || sub.status;
+        const isBusy = busyId === prop.id;
+        const isEditing = editingId === prop.id;
+
+        return (
+          <Card key={sub.id}>
+            <CardContent className="space-y-3 pt-5">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs font-semibold text-slate-500">
+                      {sub.submission_code}
+                    </span>
+                    <span className="font-mono text-xs text-slate-400">
+                      ({prop.public_listing_id})
+                    </span>
+                    <Badge
+                      variant={
+                        currentStatus === "published" || currentStatus === "approved"
+                          ? "success"
+                          : currentStatus === "sold" || currentStatus === "rented"
+                            ? "navy"
+                            : currentStatus === "rejected"
+                              ? "danger"
+                              : "warning"
+                      }
+                    >
+                      {currentStatus.replace(/_/g, " ")}
+                    </Badge>
+                  </div>
+                  <h2 className="text-base font-semibold text-slate-900">
+                    {prop.title}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {prop.locality}, {prop.city} •{" "}
+                    <strong className="text-slate-900">
+                      {formatPrice(Number(prop.asking_price))}
+                    </strong>
+                  </p>
+                  {sub.admin_notes && (
+                    <p className="mt-1 rounded-md bg-amber-50 px-2.5 py-1 text-xs text-amber-800">
+                      Note: {sub.admin_notes}
+                    </p>
+                  )}
+                </div>
+
+                {currentStatus === "published" && (
+                  <Link
+                    href={`/properties/${prop.id}`}
+                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                  >
+                    View Live Listing
+                  </Link>
+                )}
+              </div>
+
+              {/* Action Bar: Edit Price, Pause/Resume, Mark Sold/Rented */}
+              <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                {isEditing ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="number"
+                      min={1000}
+                      placeholder="New Price (INR)"
+                      value={priceDraft}
+                      onChange={(e) => setPriceDraft(e.target.value)}
+                      className="w-40 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900"
+                    />
+                    <Button
+                      size="sm"
+                      isLoading={isBusy}
+                      onClick={() =>
+                        runAction(prop.id, "update_price", Number(priceDraft))
+                      }
+                    >
+                      Save Price
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setEditingId(null)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    leftIcon={<Pencil className="h-3.5 w-3.5" />}
+                    onClick={() => {
+                      setEditingId(prop.id);
+                      setPriceDraft(String(prop.asking_price));
+                    }}
+                  >
+                    Edit Price
+                  </Button>
+                )}
+
+                {currentStatus === "published" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    isLoading={isBusy}
+                    leftIcon={<PauseCircle className="h-3.5 w-3.5" />}
+                    onClick={() => runAction(prop.id, "pause")}
+                  >
+                    Pause
+                  </Button>
+                )}
+
+                {currentStatus === "paused" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    isLoading={isBusy}
+                    leftIcon={<PlayCircle className="h-3.5 w-3.5" />}
+                    onClick={() => runAction(prop.id, "resume")}
+                  >
+                    Resume Live
+                  </Button>
+                )}
+
+                {prop.intent === "sale" && currentStatus !== "sold" && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    isLoading={isBusy}
+                    leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                    onClick={() => runAction(prop.id, "mark_sold")}
+                  >
+                    Mark Sold
+                  </Button>
+                )}
+
+                {prop.intent === "rent" && currentStatus !== "rented" && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    isLoading={isBusy}
+                    leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                    onClick={() => runAction(prop.id, "mark_rented")}
+                  >
+                    Mark Rented
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}

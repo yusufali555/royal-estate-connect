@@ -175,6 +175,12 @@ export default async function DashboardPage() {
               >
                 Notifications
               </Link>
+              <Link
+                href="/dashboard/site-visits"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                Site Visits
+              </Link>
             </div>
           </CardContent>
         </Card>

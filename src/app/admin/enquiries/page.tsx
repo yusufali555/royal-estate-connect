@@ -38,6 +38,7 @@ export default async function AdminEnquiriesPage() {
     return {
       id: e.id,
       enquiry_code: e.enquiry_code,
+      property_id: e.property_id,
       visitor_name: e.visitor_name,
       visitor_phone: e.visitor_phone,
       visitor_email: e.visitor_email,
