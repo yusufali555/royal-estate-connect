@@ -125,6 +125,12 @@ export default async function AdminPage() {
       icon: Activity,
     },
     {
+      title: "Members & Users",
+      desc: "View registered member names, emails, phone numbers, locations, and roles.",
+      href: "/admin/users",
+      icon: Users,
+    },
+    {
       title: "Verification Centre",
       desc: "Approve, reject, or suspend Brokers, Channel Partners, and Builders.",
       href: "/admin/verification",
