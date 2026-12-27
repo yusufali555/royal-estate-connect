@@ -1,0 +1,231 @@
+import React, { Suspense } from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Building2, CheckCircle2, MapPin, ShieldCheck } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { CATEGORY_LABELS, formatPrice, FURNISHING_LABELS } from "@/lib/format/currency";
+import { PUBLIC_PROPERTY_SELECT } from "@/lib/privacy/sanitize";
+import type { PublicProperty } from "@/types/database";
+import { Badge } from "@/components/ui/Badge";
+import { Card, CardContent } from "@/components/ui/Card";
+import { ApproximateLocationMap } from "@/components/maps/ApproximateLocationMap";
+import { PropertyEnquiryForm } from "@/components/marketplace/PropertyEnquiryForm";
+import { AlertBanner, LoadingState } from "@/components/ui/States";
+
+async function PropertyDetailContent({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const supabase = await createClient();
+
+  if (!supabase) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-12">
+        <AlertBanner variant="warning">Supabase is not configured yet.</AlertBanner>
+      </div>
+    );
+  }
+
+  // Explicitly select ONLY public-safe columns from properties
+  const { data } = await supabase
+    .from("properties")
+    .select(PUBLIC_PROPERTY_SELECT)
+    .eq("id", id)
+    .eq("status", "published")
+    .is("deleted_at", null)
+    .maybeSingle();
+
+  if (!data) {
+    notFound();
+  }
+
+  const property = data as PublicProperty;
+
+  const [mediaRes, amenitiesRes] = await Promise.all([
+    supabase
+      .from("property_media")
+      .select("id, media_type, public_url, is_watermarked, sort_order")
+      .eq("property_id", property.id)
+      .order("sort_order", { ascending: true }),
+    supabase
+      .from("property_amenities")
+      .select("amenity")
+      .eq("property_id", property.id),
+  ]);
+
+  const photos = (mediaRes.data ?? []).filter((m) => m.public_url);
+  const amenities = (amenitiesRes.data ?? []).map((a) => a.amenity);
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="navy">{property.public_listing_id}</Badge>
+          <Badge variant="bronze">
+            {property.intent === "sale" ? "For Sale" : "For Rent"} •{" "}
+            {CATEGORY_LABELS[property.category]}
+          </Badge>
+          {property.is_verified && (
+            <Badge variant="success">
+              <ShieldCheck className="h-3 w-3" />
+              Admin Verified
+            </Badge>
+          )}
+        </div>
+        <Link href="/buy" className="text-xs font-semibold text-slate-600 hover:underline">
+          &larr; Back to Listings
+        </Link>
+      </div>
+
+      <div className="grid gap-8 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-8">
+          {/* Photos */}
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+            {photos.length > 0 ? (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {photos.map((photo, idx) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={photo.id}
+                    src={photo.public_url!}
+                    alt={`${property.title} photo ${idx + 1}`}
+                    loading="lazy"
+                    className={`w-full object-cover ${
+                      idx === 0 ? "sm:col-span-2 h-72 sm:h-96" : "h-48"
+                    }`}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="flex h-64 flex-col items-center justify-center text-slate-400">
+                <Building2 className="h-10 w-10" />
+                <p className="mt-2 text-xs">No photographs uploaded</p>
+              </div>
+            )}
+          </div>
+
+          {/* Core Summary */}
+          <Card>
+            <CardContent className="space-y-4 pt-6">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
+                    {property.title}
+                  </h1>
+                  <p className="mt-1.5 flex items-center gap-1.5 text-sm text-slate-600">
+                    <MapPin className="h-4 w-4 text-[#9A7B4F]" />
+                    {property.locality}, {property.city}, {property.state}
+                  </p>
+                </div>
+                <div className="text-left sm:text-right">
+                  <p className="text-2xl font-bold text-slate-900">
+                    {formatPrice(Number(property.asking_price))}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {property.is_negotiable ? "Negotiable" : "Fixed Price"} •{" "}
+                    {property.availability}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 border-y border-slate-100 py-4 text-sm sm:grid-cols-4">
+                {property.bedrooms !== null && (
+                  <div>
+                    <p className="text-xs text-slate-500">Bedrooms</p>
+                    <p className="font-semibold text-slate-900">{property.bedrooms}</p>
+                  </div>
+                )}
+                {property.bathrooms !== null && (
+                  <div>
+                    <p className="text-xs text-slate-500">Bathrooms</p>
+                    <p className="font-semibold text-slate-900">{property.bathrooms}</p>
+                  </div>
+                )}
+                {property.carpet_area_sqft && (
+                  <div>
+                    <p className="text-xs text-slate-500">Carpet Area</p>
+                    <p className="font-semibold text-slate-900">
+                      {property.carpet_area_sqft} sq.ft.
+                    </p>
+                  </div>
+                )}
+                {property.furnishing && (
+                  <div>
+                    <p className="text-xs text-slate-500">Furnishing</p>
+                    <p className="font-semibold text-slate-900">
+                      {FURNISHING_LABELS[property.furnishing]}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">Overview</h2>
+                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">
+                  {property.description}
+                </p>
+              </div>
+
+              {amenities.length > 0 && (
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900">Amenities</h2>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {amenities.map((a) => (
+                      <span
+                        key={a}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#9A7B4F]" />
+                        {a}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Approximate Map */}
+          <Card>
+            <CardContent className="space-y-3 pt-6">
+              <h2 className="text-base font-semibold text-slate-900">
+                Approximate Locality Map
+              </h2>
+              <ApproximateLocationMap
+                lat={property.approx_lat}
+                lng={property.approx_lng}
+                locality={property.locality}
+                city={property.city}
+              />
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Enquiry Form */}
+        <div className="lg:col-span-4">
+          <div className="sticky top-24">
+            <PropertyEnquiryForm
+              propertyId={property.id}
+              publicListingId={property.public_listing_id}
+              propertyTitle={property.title}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function PropertyDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <Suspense fallback={<LoadingState message="Loading property details..." />}>
+      <PropertyDetailContent params={params} />
+    </Suspense>
+  );
+}

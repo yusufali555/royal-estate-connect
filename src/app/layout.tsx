@@ -1,0 +1,35 @@
+import type { Metadata, Viewport } from "next";
+import "./globals.css";
+import { brandConfig } from "@/config/brand";
+import { Navbar } from "@/components/layout/Navbar";
+import { Footer } from "@/components/layout/Footer";
+import { InstallAppPrompt } from "@/components/pwa/InstallAppPrompt";
+
+export const metadata: Metadata = {
+  title: `${brandConfig.name} — ${brandConfig.tagline}`,
+  description: brandConfig.tagline,
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: brandConfig.shortName,
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0f172a",
+  width: "device-width",
+  initialScale: 1,
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="en" className="h-full antialiased">
+      <body className="min-h-full flex flex-col bg-[#f8f9fa] text-slate-900">
+        <Navbar />
+        <main className="flex-1">{children}</main>
+        <Footer />
+        <InstallAppPrompt />
+      </body>
+    </html>
+  );
+}
