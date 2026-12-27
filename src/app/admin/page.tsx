@@ -126,9 +126,27 @@ export default async function AdminPage() {
     },
     {
       title: "Members & Users",
-      desc: "View registered member names, emails, phone numbers, locations, and roles.",
-      href: "/admin/users",
+      desc: "All registered members, contact details, roles, and account statuses.",
+      href: "/admin/users?tab=members",
       icon: Users,
+    },
+    {
+      title: "Brokers Directory",
+      desc: "Independent brokers, firm names, RERA numbers, and operating cities.",
+      href: "/admin/users?tab=brokers",
+      icon: Activity,
+    },
+    {
+      title: "Property Owners",
+      desc: "Property owners & sellers with contact details and listing counts.",
+      href: "/admin/users?tab=owners",
+      icon: FileCheck2,
+    },
+    {
+      title: "Channel Partners",
+      desc: "Authorized channel partner agencies, RERA IDs, and verification status.",
+      href: "/admin/users?tab=channel_partners",
+      icon: ShieldCheck,
     },
     {
       title: "Verification Centre",

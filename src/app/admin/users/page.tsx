@@ -1,21 +1,23 @@
 import React from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Users } from "lucide-react";
 import { getCurrentUserContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { Badge } from "@/components/ui/Badge";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/Table";
-import { AlertBanner, EmptyState } from "@/components/ui/States";
+  AdminDirectoryTabs,
+  type BrokerDirectoryRow,
+  type ChannelPartnerDirectoryRow,
+  type DirectoryTabKey,
+  type MemberDirectoryRow,
+  type OwnerDirectoryRow,
+} from "@/components/admin/AdminDirectoryTabs";
+import { AlertBanner } from "@/components/ui/States";
 
-export default async function AdminUsersPage() {
+export default async function AdminUsersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const ctx = await getCurrentUserContext();
   if (!ctx.configured) {
     return (
@@ -27,18 +29,41 @@ export default async function AdminUsersPage() {
   if (!ctx.userId) redirect("/login?redirectTo=/admin/users");
   if (!ctx.isInternalStaff) redirect("/dashboard");
 
+  const { tab } = await searchParams;
+  const initialTab: DirectoryTabKey =
+    tab === "brokers" || tab === "owners" || tab === "channel_partners"
+      ? tab
+      : "members";
+
   const supabase = await createClient();
-  const [profilesRes, rolesRes] = supabase
+  const [profilesRes, rolesRes, brokersRes, cpRes, propsRes] = supabase
     ? await Promise.all([
         supabase
           .from("profiles")
-          .select("id, full_name, email, phone, city, state, verification_status, is_active, created_at")
+          .select(
+            "id, full_name, email, phone, city, state, verification_status, is_active, created_at"
+          )
           .is("deleted_at", null)
           .order("created_at", { ascending: false })
-          .limit(100),
+          .limit(200),
         supabase.from("user_roles").select("user_id, role, status"),
+        supabase
+          .from("brokers")
+          .select("*")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("channel_partners")
+          .select("*")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("properties")
+          .select("created_by")
+          .is("deleted_at", null),
       ])
-    : [{ data: [] }, { data: [] }];
+    : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }];
+
+  const profiles = profilesRes.data ?? [];
+  const profileMap = new Map(profiles.map((p) => [p.id, p]));
 
   const rolesByUser = new Map<string, { role: string; status: string }[]>();
   for (const r of rolesRes.data ?? []) {
@@ -47,17 +72,91 @@ export default async function AdminUsersPage() {
     rolesByUser.set(r.user_id, arr);
   }
 
-  const members = profilesRes.data ?? [];
+  const propCountByUser = new Map<string, number>();
+  for (const p of propsRes.data ?? []) {
+    if (p.created_by) {
+      propCountByUser.set(p.created_by, (propCountByUser.get(p.created_by) ?? 0) + 1);
+    }
+  }
+
+  const members: MemberDirectoryRow[] = profiles.map((p) => ({
+    ...p,
+    roles: rolesByUser.get(p.id) ?? [],
+  }));
+
+  const brokers: BrokerDirectoryRow[] = (brokersRes.data ?? []).map((b) => {
+    const prof = profileMap.get(b.user_id);
+    const rStatus =
+      (rolesByUser.get(b.user_id) ?? []).find((r) => r.role === "broker")?.status ||
+      "pending";
+    return {
+      id: b.id,
+      user_id: b.user_id,
+      full_name: prof?.full_name || "Unknown",
+      email: prof?.email || "—",
+      phone: prof?.phone || null,
+      firm_name: b.firm_name,
+      rera_registration_no: b.rera_registration_no,
+      operating_cities: b.operating_cities ?? [],
+      experience_years: b.experience_years,
+      verification_status: b.verification_status,
+      role_status: rStatus,
+      created_at: b.created_at,
+    };
+  });
+
+  const owners: OwnerDirectoryRow[] = [];
+  for (const p of profiles) {
+    const ownerRole = (rolesByUser.get(p.id) ?? []).find(
+      (r) => r.role === "owner" || r.role === "seller"
+    );
+    if (ownerRole) {
+      owners.push({
+        id: p.id,
+        full_name: p.full_name,
+        email: p.email,
+        phone: p.phone,
+        city: p.city,
+        state: p.state,
+        role: ownerRole.role,
+        role_status: ownerRole.status,
+        properties_count: propCountByUser.get(p.id) ?? 0,
+        created_at: p.created_at,
+      });
+    }
+  }
+
+  const channelPartners: ChannelPartnerDirectoryRow[] = (cpRes.data ?? []).map(
+    (cp) => {
+      const prof = profileMap.get(cp.user_id);
+      const rStatus =
+        (rolesByUser.get(cp.user_id) ?? []).find((r) => r.role === "channel_partner")
+          ?.status || "pending";
+      return {
+        id: cp.id,
+        user_id: cp.user_id,
+        full_name: prof?.full_name || "Unknown",
+        email: prof?.email || "—",
+        phone: prof?.phone || null,
+        agency_name: cp.agency_name,
+        rera_registration_no: cp.rera_registration_no,
+        operating_cities: cp.operating_cities ?? [],
+        verification_status: cp.verification_status,
+        role_status: rStatus,
+        created_at: cp.created_at,
+      };
+    }
+  );
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
-            Members &amp; User Directory
+            Network Directory — Members, Brokers, Owners &amp; Partners
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            View registered buyers, owners, brokers, channel partners, builders, and staff details.
+            Complete private records for all registered members, brokers, property owners, and channel partners.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -76,78 +175,13 @@ export default async function AdminUsersPage() {
         </div>
       </div>
 
-      {members.length === 0 ? (
-        <EmptyState
-          icon={<Users className="h-6 w-6" />}
-          title="No members registered yet"
-          description="Registered users will appear here with their private contact details and roles."
-        />
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Full Name</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Mobile</TableHead>
-              <TableHead>Location</TableHead>
-              <TableHead>Roles</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Joined</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {members.map((m) => {
-              const userRoles = rolesByUser.get(m.id) ?? [];
-              return (
-                <TableRow key={m.id}>
-                  <TableCell className="font-semibold text-slate-900">
-                    {m.full_name}
-                  </TableCell>
-                  <TableCell className="text-xs">{m.email}</TableCell>
-                  <TableCell className="text-xs font-mono">
-                    {m.phone || "—"}
-                  </TableCell>
-                  <TableCell className="text-xs">
-                    {m.city || m.state
-                      ? [m.city, m.state].filter(Boolean).join(", ")
-                      : "—"}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1">
-                      {userRoles.length === 0 ? (
-                        <span className="text-xs text-slate-400">None</span>
-                      ) : (
-                        userRoles.map((ur, idx) => (
-                          <Badge
-                            key={idx}
-                            variant={
-                              ur.status === "approved"
-                                ? "success"
-                                : ur.status === "pending"
-                                  ? "warning"
-                                  : "danger"
-                            }
-                          >
-                            {ur.role.replace("_", " ")} ({ur.status})
-                          </Badge>
-                        ))
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={m.is_active ? "navy" : "danger"}>
-                      {m.is_active ? "Active" : "Inactive"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-slate-500">
-                    {new Date(m.created_at).toLocaleDateString()}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      )}
+      <AdminDirectoryTabs
+        initialTab={initialTab}
+        members={members}
+        brokers={brokers}
+        owners={owners}
+        channelPartners={channelPartners}
+      />
     </div>
   );
 }
