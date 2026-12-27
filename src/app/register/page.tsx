@@ -75,7 +75,7 @@ function RegisterForm() {
       }
 
       if (data.session) {
-        router.push("/dashboard");
+        router.push("/");
         router.refresh();
         return;
       }
@@ -147,7 +147,7 @@ function RegisterForm() {
             <CardDescription>
               {selectedRoleInfo?.requiresApproval
                 ? "Channel Partner & Builder accounts enter quick verification review."
-                : "Instant dashboard access as soon as you register."}
+                : "Instant home page access as soon as you register."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
