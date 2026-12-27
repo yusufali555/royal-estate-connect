@@ -151,6 +151,16 @@ async function PropertyDetailContent({
                     </p>
                   </div>
                 )}
+                {property.plot_area_sq_yd && (
+                  <div>
+                    <p className="text-xs text-slate-500">Plot Area</p>
+                    <p className="font-semibold text-slate-900">
+                      {property.plot_area_sq_yd} sq.yd. / Var (
+                      {Math.round(Number(property.plot_area_sq_yd) * 9).toLocaleString("en-IN")}{" "}
+                      sq.ft.)
+                    </p>
+                  </div>
+                )}
                 {property.furnishing && (
                   <div>
                     <p className="text-xs text-slate-500">Furnishing</p>

@@ -16,6 +16,7 @@ export const PUBLIC_PROPERTY_SELECT = `
   balconies,
   carpet_area_sqft,
   built_up_area_sqft,
+  plot_area_sq_yd,
   furnishing,
   floor_number,
   total_floors,

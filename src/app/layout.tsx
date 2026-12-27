@@ -3,6 +3,7 @@ import "./globals.css";
 import { brandConfig } from "@/config/brand";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { InstallAppPrompt } from "@/components/pwa/InstallAppPrompt";
 
 export const metadata: Metadata = {
@@ -24,10 +25,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col bg-[#f8f9fa] text-slate-900">
+      <body className="min-h-full flex flex-col bg-[#f8f9fa] text-slate-900 pb-14 lg:pb-0">
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />
+        <MobileBottomNav />
         <InstallAppPrompt />
       </body>
     </html>

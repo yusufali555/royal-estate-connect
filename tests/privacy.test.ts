@@ -42,6 +42,7 @@ describe("Privacy & Anti-Leakage Controls", () => {
       "full_address",
       "exact_lat",
       "exact_lng",
+      "google_maps_link",
     ];
     for (const col of forbidden) {
       assert.equal(PUBLIC_PROPERTY_SELECT.includes(col), false);

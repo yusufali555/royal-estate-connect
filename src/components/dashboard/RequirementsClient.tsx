@@ -25,7 +25,7 @@ export interface RequirementItem {
 export function RequirementsClient({ items }: { items: RequirementItem[] }) {
   const router = useRouter();
   const [requirementType, setRequirementType] = useState<"buyer" | "tenant">("buyer");
-  const [preferredCity, setPreferredCity] = useState("");
+  const [preferredCity, setPreferredCity] = useState("Ahmedabad");
   const [preferredLocality, setPreferredLocality] = useState("");
   const [budgetMax, setBudgetMax] = useState("");
   const [propertyCategory, setPropertyCategory] = useState("residential_apartment");
@@ -107,13 +107,13 @@ export function RequirementsClient({ items }: { items: RequirementItem[] }) {
                 <Input
                   label="Preferred City"
                   required
-                  placeholder="e.g., Mumbai"
+                  placeholder="e.g., Ahmedabad"
                   value={preferredCity}
                   onChange={(e) => setPreferredCity(e.target.value)}
                 />
                 <Input
                   label="Preferred Locality"
-                  placeholder="e.g., Andheri West"
+                  placeholder="e.g., Juhapura, Sarkhej"
                   value={preferredLocality}
                   onChange={(e) => setPreferredLocality(e.target.value)}
                 />

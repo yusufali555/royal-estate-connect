@@ -17,6 +17,7 @@ const sampleProperty: PublicProperty = {
   balconies: 1,
   carpet_area_sqft: 1450,
   built_up_area_sqft: 1700,
+  plot_area_sq_yd: null,
   furnishing: "semi_furnished",
   floor_number: 5,
   total_floors: 12,

@@ -2,7 +2,7 @@
 
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 import { brandConfig } from "@/config/brand";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -13,7 +13,6 @@ import { Input } from "@/components/ui/FormFields";
 import { AlertBanner } from "@/components/ui/States";
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get("redirectTo") || "/dashboard";
   const configured = isSupabaseConfigured();
@@ -48,8 +47,7 @@ function LoginForm() {
       }
 
       const safeRedirect = redirectTo.startsWith("/") ? redirectTo : "/dashboard";
-      router.push(safeRedirect);
-      router.refresh();
+      window.location.assign(safeRedirect);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to sign in.");
     } finally {

@@ -1,11 +1,13 @@
 import type { UserRole } from "@/types/database";
 
 export const brandConfig = {
-  name: process.env.NEXT_PUBLIC_APP_NAME || "PropCentral",
-  shortName: process.env.NEXT_PUBLIC_APP_SHORT_NAME || "PropCentral",
+  name: process.env.NEXT_PUBLIC_APP_NAME || "Royal Estate Connect",
+  shortName: process.env.NEXT_PUBLIC_APP_SHORT_NAME || "REX",
   tagline:
     process.env.NEXT_PUBLIC_APP_TAGLINE ||
-    "Centralized Real Estate Marketplace & Brokerage Network",
+    "Connecting Property. Creating Opportunities.",
+  primaryRegion: "Ahmedabad, Gujarat",
+  launchCorridors: ["Juhapura", "Sarkhej"],
   supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@example.com",
   supportPhone: process.env.NEXT_PUBLIC_SUPPORT_PHONE || "+91 00000 00000",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",

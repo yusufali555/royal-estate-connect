@@ -2,27 +2,18 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Building2, Menu, X } from "lucide-react";
-import { PUBLIC_NAV_LINKS, brandConfig } from "@/config/brand";
+import { Menu, X } from "lucide-react";
+import { PUBLIC_NAV_LINKS } from "@/config/brand";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
-            <Building2 className="h-5 w-5 text-[#9A7B4F]" />
-          </div>
-          <div className="leading-tight">
-            <span className="block text-base font-bold tracking-tight text-slate-900">
-              {brandConfig.name}
-            </span>
-            <span className="hidden text-[10px] font-medium uppercase tracking-wider text-slate-500 sm:block">
-              Centralized Brokerage Network
-            </span>
-          </div>
+      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <Link href="/" className="flex items-center">
+          <BrandLogo variant="light" showTagline />
         </Link>
 
         <nav className="hidden items-center gap-6 lg:flex" aria-label="Primary">

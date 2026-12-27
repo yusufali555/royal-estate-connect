@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Lock, Upload } from "lucide-react";
+import { CheckCircle2, Upload } from "lucide-react";
 import { CATEGORY_LABELS } from "@/lib/format/currency";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
@@ -52,6 +52,8 @@ export default function SubmitPropertyPage() {
   const [balconies, setBalconies] = useState("1");
   const [carpetAreaSqft, setCarpetAreaSqft] = useState("");
   const [builtUpAreaSqft, setBuiltUpAreaSqft] = useState("");
+  const [plotAreaValue, setPlotAreaValue] = useState("");
+  const [plotAreaUnit, setPlotAreaUnit] = useState<"sq_yd" | "sq_ft">("sq_yd");
   const [furnishing, setFurnishing] = useState("semi_furnished");
   const [floorNumber, setFloorNumber] = useState("");
   const [totalFloors, setTotalFloors] = useState("");
@@ -61,23 +63,20 @@ export default function SubmitPropertyPage() {
   const [amenities, setAmenities] = useState<string[]>([]);
 
   // Location
-  const [stateName, setStateName] = useState("");
-  const [city, setCity] = useState("");
+  const [stateName, setStateName] = useState("Gujarat");
+  const [city, setCity] = useState("Ahmedabad");
   const [locality, setLocality] = useState("");
   const [fullAddress, setFullAddress] = useState("");
-  const [exactLat, setExactLat] = useState("");
-  const [exactLng, setExactLng] = useState("");
+  const [googleMapsLink, setGoogleMapsLink] = useState("");
 
-  // Media & Docs
+  // Media
   const [photoFiles, setPhotoFiles] = useState<File[]>([]);
-  const [docFiles, setDocFiles] = useState<File[]>([]);
 
   // Private Ownership
   const [ownerLegalName, setOwnerLegalName] = useState("");
   const [ownerMobile, setOwnerMobile] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [relationshipToProperty, setRelationshipToProperty] = useState("Owner");
-  const [ownershipAuthorization, setOwnershipAuthorization] = useState(false);
 
   function toggleAmenity(item: string) {
     setAmenities((prev) =>
@@ -91,11 +90,6 @@ export default function SubmitPropertyPage() {
 
     if (!configured) {
       setError("Supabase is not configured. Add credentials to .env.local first.");
-      return;
-    }
-
-    if (!ownershipAuthorization) {
-      setError("Please confirm ownership or valid authorization to list this property.");
       return;
     }
 
@@ -139,30 +133,11 @@ export default function SubmitPropertyPage() {
         });
       }
 
-      const uploadedDocs: {
-        storagePath: string;
-        fileName: string;
-        fileSizeBytes: number;
-        documentType: string;
-      }[] = [];
-
-      for (const doc of docFiles) {
-        if (doc.size > MAX_FILE_SIZE_BYTES) {
-          throw new Error(`Document "${doc.name}" exceeds 5MB limit.`);
-        }
-        const path = `${user.id}/${Date.now()}-${doc.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-        const { error: docErr } = await supabase.storage
-          .from("property-private-docs")
-          .upload(path, doc);
-        if (docErr) throw new Error(`Document upload failed: ${docErr.message}`);
-
-        uploadedDocs.push({
-          storagePath: path,
-          fileName: doc.name,
-          fileSizeBytes: doc.size,
-          documentType: "ownership_or_authorization",
-        });
-      }
+      const computedPlotSqYd = plotAreaValue
+        ? plotAreaUnit === "sq_ft"
+          ? Math.round((Number(plotAreaValue) / 9) * 100) / 100
+          : Number(plotAreaValue)
+        : null;
 
       const res = await fetch("/api/properties/submit", {
         method: "POST",
@@ -179,6 +154,7 @@ export default function SubmitPropertyPage() {
           balconies: balconies ? Number(balconies) : null,
           carpetAreaSqft: carpetAreaSqft ? Number(carpetAreaSqft) : null,
           builtUpAreaSqft: builtUpAreaSqft ? Number(builtUpAreaSqft) : null,
+          plotAreaSqYd: computedPlotSqYd,
           furnishing,
           floorNumber: floorNumber ? Number(floorNumber) : null,
           totalFloors: totalFloors ? Number(totalFloors) : null,
@@ -189,16 +165,13 @@ export default function SubmitPropertyPage() {
           city,
           locality,
           fullAddress,
-          exactLat: exactLat ? Number(exactLat) : null,
-          exactLng: exactLng ? Number(exactLng) : null,
+          googleMapsLink,
           amenities,
           ownerLegalName,
           ownerMobile,
           ownerEmail,
           relationshipToProperty,
-          ownershipAuthorization,
           media: uploadedMedia,
-          documents: uploadedDocs,
         }),
       });
 
@@ -283,8 +256,8 @@ export default function SubmitPropertyPage() {
 
       {!configured && (
         <AlertBanner variant="warning" title="Database Not Configured">
-          Configure <code className="font-mono text-xs">.env.local</code> and apply Phase 1 &amp;
-          Phase 2 migrations to submit properties.
+          Configure <code className="font-mono text-xs">.env.local</code> and apply migrations
+          to submit properties.
         </AlertBanner>
       )}
 
@@ -297,12 +270,12 @@ export default function SubmitPropertyPage() {
               {step === 1 && "1. Basic Property Information"}
               {step === 2 && "2. Specifications & Amenities"}
               {step === 3 && "3. Location & Media (Auto-Watermarked)"}
-              {step === 4 && "4. Private Ownership & Authorization"}
+              {step === 4 && "4. Private Ownership Details"}
             </CardTitle>
             <CardDescription>
               {step === 1 && "Do not include phone numbers, emails, or WhatsApp links in descriptions."}
               {step === 2 && "Accurate dimensions help Admin match verified buyer requirements."}
-              {step === 3 && "Photos are watermarked automatically; private address stays hidden."}
+              {step === 3 && "Photos are watermarked automatically; private address & Maps link stay hidden."}
               {step === 4 && "Strictly restricted to authorized Admin staff."}
             </CardDescription>
           </CardHeader>
@@ -356,7 +329,7 @@ export default function SubmitPropertyPage() {
                     label="Asking Price (INR)"
                     type="number"
                     min={1}
-                    placeholder="e.g., 14500000"
+                    placeholder="e.g., 6800000"
                     required
                     value={askingPrice}
                     onChange={(e) => setAskingPrice(e.target.value)}
@@ -401,7 +374,7 @@ export default function SubmitPropertyPage() {
                     onChange={(e) => setBalconies(e.target.value)}
                   />
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-3">
                   <Input
                     label="Carpet Area (sq.ft.)"
                     type="number"
@@ -416,6 +389,43 @@ export default function SubmitPropertyPage() {
                     value={builtUpAreaSqft}
                     onChange={(e) => setBuiltUpAreaSqft(e.target.value)}
                   />
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="plotAreaValue"
+                      className="block text-sm font-medium text-slate-800"
+                    >
+                      Plot Area
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="plotAreaValue"
+                        type="number"
+                        min={1}
+                        placeholder={plotAreaUnit === "sq_yd" ? "e.g., 320" : "e.g., 2880"}
+                        value={plotAreaValue}
+                        onChange={(e) => setPlotAreaValue(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-200"
+                      />
+                      <select
+                        aria-label="Plot area unit"
+                        value={plotAreaUnit}
+                        onChange={(e) =>
+                          setPlotAreaUnit(e.target.value as "sq_yd" | "sq_ft")
+                        }
+                        className="shrink-0 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-2.5 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-none"
+                      >
+                        <option value="sq_yd">sq. yd. / Var</option>
+                        <option value="sq_ft">sq. ft.</option>
+                      </select>
+                    </div>
+                    {plotAreaValue && Number(plotAreaValue) > 0 && (
+                      <p className="text-xs text-slate-500">
+                        {plotAreaUnit === "sq_ft"
+                          ? `≈ ${(Number(plotAreaValue) / 9).toFixed(2).replace(/\.00$/, "")} sq. yd. / Var`
+                          : `≈ ${(Number(plotAreaValue) * 9).toLocaleString("en-IN")} sq. ft.`}
+                      </p>
+                    )}
+                  </div>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-3">
                   <Select
@@ -491,21 +501,21 @@ export default function SubmitPropertyPage() {
                   <Input
                     label="State"
                     required
-                    placeholder="e.g., Maharashtra"
+                    placeholder="e.g., Gujarat"
                     value={stateName}
                     onChange={(e) => setStateName(e.target.value)}
                   />
                   <Input
                     label="City"
                     required
-                    placeholder="e.g., Mumbai"
+                    placeholder="e.g., Ahmedabad"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                   />
                   <Input
                     label="General Locality (Public)"
                     required
-                    placeholder="e.g., Andheri West"
+                    placeholder="e.g., Makarba, Sarkhej, Juhapura"
                     value={locality}
                     onChange={(e) => setLocality(e.target.value)}
                   />
@@ -518,25 +528,14 @@ export default function SubmitPropertyPage() {
                   value={fullAddress}
                   onChange={(e) => setFullAddress(e.target.value)}
                 />
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Input
-                    label="Exact Latitude (Optional, Private)"
-                    type="number"
-                    step="any"
-                    placeholder="e.g., 19.1364"
-                    value={exactLat}
-                    onChange={(e) => setExactLat(e.target.value)}
-                    helperText="Automatically rounded to ~1.1km radius for public maps."
-                  />
-                  <Input
-                    label="Exact Longitude (Optional, Private)"
-                    type="number"
-                    step="any"
-                    placeholder="e.g., 72.8296"
-                    value={exactLng}
-                    onChange={(e) => setExactLng(e.target.value)}
-                  />
-                </div>
+                <Input
+                  label="Google Maps Location Link (Optional, Private)"
+                  type="url"
+                  placeholder="https://maps.google.com/..."
+                  value={googleMapsLink}
+                  onChange={(e) => setGoogleMapsLink(e.target.value)}
+                  helperText="Kept strictly private for Admin staff and site visit coordination."
+                />
 
                 <div className="space-y-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
                   <label className="flex items-center gap-2 text-sm font-medium text-slate-800">
@@ -562,8 +561,8 @@ export default function SubmitPropertyPage() {
             {step === 4 && (
               <>
                 <AlertBanner variant="info" title="Strict Privacy Protection">
-                  Owner legal name, mobile, email, and uploaded ownership documents are stored
-                  in restricted tables/buckets accessible only to you and authorized Admin staff.
+                  Owner legal name, mobile, and email are stored in restricted tables
+                  accessible only to you and authorized Admin staff.
                 </AlertBanner>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Input
@@ -598,33 +597,6 @@ export default function SubmitPropertyPage() {
                     <option value="Builder Representative">Builder Representative</option>
                   </Select>
                 </div>
-
-                <div className="space-y-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
-                  <label className="flex items-center gap-2 text-sm font-medium text-slate-800">
-                    <Lock className="h-4 w-4 text-[#9A7B4F]" />
-                    Supporting Ownership / Authorization Documents (Private Bucket)
-                  </label>
-                  <input
-                    type="file"
-                    accept=".pdf,image/*"
-                    multiple
-                    onChange={(e) => setDocFiles(Array.from(e.target.files || []))}
-                    className="block w-full text-xs text-slate-600"
-                  />
-                </div>
-
-                <label className="flex items-start gap-2.5 pt-2 text-sm text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={ownershipAuthorization}
-                    onChange={(e) => setOwnershipAuthorization(e.target.checked)}
-                    className="mt-1 h-4 w-4 rounded border-slate-300"
-                  />
-                  <span>
-                    I confirm that I am the legal owner or hold valid authorization to submit
-                    this property for review.
-                  </span>
-                </label>
               </>
             )}
 

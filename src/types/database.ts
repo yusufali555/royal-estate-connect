@@ -136,6 +136,7 @@ export interface PublicProperty {
   balconies: number | null;
   carpet_area_sqft: number | null;
   built_up_area_sqft: number | null;
+  plot_area_sq_yd: number | null;
   furnishing: FurnishingStatus | null;
   floor_number: number | null;
   total_floors: number | null;

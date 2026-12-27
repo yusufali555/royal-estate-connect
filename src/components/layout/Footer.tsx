@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
-import { Building2 } from "lucide-react";
 import { brandConfig } from "@/config/brand";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 
 export function Footer() {
   return (
@@ -9,13 +9,12 @@ export function Footer() {
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-4">
           <div className="space-y-3">
-            <div className="flex items-center gap-2 text-white">
-              <Building2 className="h-5 w-5 text-[#9A7B4F]" />
-              <span className="text-base font-bold">{brandConfig.name}</span>
-            </div>
+            <BrandLogo variant="dark" showTagline={false} />
             <p className="text-xs leading-relaxed text-slate-400">
-              {brandConfig.tagline}. Public discovery with centrally governed privacy,
-              verified listings, and structured brokerage collaboration.
+              {brandConfig.tagline} Serving{" "}
+              <span className="text-slate-200">Ahmedabad &amp; Gujarat</span> with
+              centrally governed privacy, verified listings, and structured brokerage
+              collaboration.
             </p>
           </div>
 

@@ -13,9 +13,9 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: "portrait",
     icons: [
       {
-        src: "/icons/icon.svg",
-        sizes: "any",
-        type: "image/svg+xml",
+        src: "/brand/app-icon.png",
+        sizes: "247x248",
+        type: "image/png",
         purpose: "any",
       },
     ],

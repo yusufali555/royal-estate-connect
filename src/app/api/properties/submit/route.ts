@@ -15,6 +15,7 @@ interface SubmitBody {
   balconies?: number | null;
   carpetAreaSqft?: number | null;
   builtUpAreaSqft?: number | null;
+  plotAreaSqYd?: number | null;
   furnishing?: string;
   floorNumber?: number | null;
   totalFloors?: number | null;
@@ -26,16 +27,30 @@ interface SubmitBody {
   city: string;
   locality: string;
   fullAddress: string;
-  exactLat?: number | null;
-  exactLng?: number | null;
+  googleMapsLink?: string;
   amenities?: string[];
   ownerLegalName: string;
   ownerMobile: string;
   ownerEmail?: string;
   relationshipToProperty: string;
-  ownershipAuthorization: boolean;
-  media?: { storagePath: string; publicUrl: string; isWatermarked: boolean; mediaType?: string }[];
-  documents?: { storagePath: string; fileName: string; fileSizeBytes: number; documentType: string }[];
+  media?: {
+    storagePath: string;
+    publicUrl: string;
+    isWatermarked: boolean;
+    mediaType?: string;
+  }[];
+}
+
+function extractCoordsFromGoogleMapsUrl(
+  url?: string
+): { lat: number | null; lng: number | null } {
+  if (!url) return { lat: null, lng: null };
+  const match = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (!match) return { lat: null, lng: null };
+  return {
+    lat: Number(match[1]),
+    lng: Number(match[2]),
+  };
 }
 
 export async function POST(request: Request) {
@@ -84,6 +99,8 @@ export async function POST(request: Request) {
     description: body.description,
   });
 
+  const extractedCoords = extractCoordsFromGoogleMapsUrl(body.googleMapsLink);
+
   const { data: property, error: propError } = await supabase
     .from("properties")
     .insert({
@@ -98,6 +115,7 @@ export async function POST(request: Request) {
       balconies: body.balconies ?? null,
       carpet_area_sqft: body.carpetAreaSqft ?? null,
       built_up_area_sqft: body.builtUpAreaSqft ?? null,
+      plot_area_sq_yd: body.plotAreaSqYd ?? null,
       furnishing: body.furnishing || "unfurnished",
       floor_number: body.floorNumber ?? null,
       total_floors: body.totalFloors ?? null,
@@ -108,8 +126,8 @@ export async function POST(request: Request) {
       state: body.state.trim(),
       city: body.city.trim(),
       locality: body.locality.trim(),
-      approx_lat: toApproxCoordinate(body.exactLat),
-      approx_lng: toApproxCoordinate(body.exactLng),
+      approx_lat: toApproxCoordinate(extractedCoords.lat),
+      approx_lng: toApproxCoordinate(extractedCoords.lng),
       status: "submitted",
       created_by: user.id,
       updated_by: user.id,
@@ -130,10 +148,11 @@ export async function POST(request: Request) {
     owner_mobile: body.ownerMobile.trim(),
     owner_email: body.ownerEmail?.trim() || null,
     relationship_to_property: body.relationshipToProperty.trim(),
-    ownership_authorization: Boolean(body.ownershipAuthorization),
+    ownership_authorization: true,
     full_address: body.fullAddress.trim(),
-    exact_lat: body.exactLat ?? null,
-    exact_lng: body.exactLng ?? null,
+    google_maps_link: body.googleMapsLink?.trim() || null,
+    exact_lat: extractedCoords.lat,
+    exact_lng: extractedCoords.lng,
     submitted_by: user.id,
   });
 
@@ -163,19 +182,6 @@ export async function POST(request: Request) {
         is_watermarked: m.isWatermarked,
         sort_order: idx,
         is_approved: false,
-        uploaded_by: user.id,
-      }))
-    );
-  }
-
-  if (body.documents && body.documents.length > 0) {
-    await supabase.from("property_documents").insert(
-      body.documents.map((d) => ({
-        property_id: property.id,
-        document_type: d.documentType,
-        storage_path: d.storagePath,
-        file_name: d.fileName,
-        file_size_bytes: d.fileSizeBytes,
         uploaded_by: user.id,
       }))
     );
