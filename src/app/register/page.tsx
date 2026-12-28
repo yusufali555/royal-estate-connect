@@ -2,7 +2,7 @@
 
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Building2, CheckCircle2 } from "lucide-react";
 import { REGISTERABLE_ROLES, brandConfig } from "@/config/brand";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -15,7 +15,6 @@ import { Input } from "@/components/ui/FormFields";
 import { AlertBanner } from "@/components/ui/States";
 
 function RegisterForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const initialRoleParam = searchParams.get("role");
   const validInitialRole = REGISTERABLE_ROLES.some((r) => r.value === initialRoleParam)
@@ -56,7 +55,7 @@ function RegisterForm() {
     setLoading(true);
     try {
       const supabase = createClient();
-      const { data, error: signUpError } = await supabase.auth.signUp({
+      const signUpPromise = supabase.auth.signUp({
         email: email.trim(),
         password,
         options: {
@@ -69,14 +68,30 @@ function RegisterForm() {
         },
       });
 
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        window.setTimeout(
+          () =>
+            reject(
+              new Error(
+                "Registration request timed out. Please check your internet connection and try again."
+              )
+            ),
+          15000
+        )
+      );
+
+      const { data, error: signUpError } = await Promise.race([
+        signUpPromise,
+        timeoutPromise,
+      ]);
+
       if (signUpError) {
         setError(signUpError.message);
         return;
       }
 
       if (data.session) {
-        router.push("/");
-        router.refresh();
+        window.location.assign("/");
         return;
       }
 
@@ -183,6 +198,7 @@ function RegisterForm() {
                 <Input
                   label="Full legal name"
                   name="fullName"
+                  autoComplete="name"
                   placeholder="Enter your full name"
                   required
                   value={fullName}
@@ -194,6 +210,7 @@ function RegisterForm() {
                     label="Email address"
                     name="email"
                     type="email"
+                    autoComplete="email"
                     placeholder="you@example.com"
                     required
                     value={email}
@@ -203,6 +220,7 @@ function RegisterForm() {
                     label="Mobile number"
                     name="phone"
                     type="tel"
+                    autoComplete="tel"
                     placeholder="+91 98765 43210"
                     required
                     value={phone}
@@ -214,6 +232,8 @@ function RegisterForm() {
                   label="Password"
                   name="password"
                   type="password"
+                  autoComplete="new-password"
+                  minLength={8}
                   placeholder="Minimum 8 characters"
                   required
                   value={password}

@@ -27,7 +27,7 @@ import type { PublicProperty } from "@/types/database";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent } from "@/components/ui/Card";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 const QUICK_LOCALITY_CHIPS = [
   "Juhapura",
@@ -294,11 +294,11 @@ export default async function HomePage() {
             <span>
               <strong className="font-serif text-[#9A7B4F]">R</strong> &middot; Royal
             </span>
-            <span className="text-slate-300">|</span>
+            <span className="hidden text-slate-300 sm:inline">|</span>
             <span>
               <strong className="font-serif text-[#9A7B4F]">E</strong> &middot; Estate
             </span>
-            <span className="text-slate-300">|</span>
+            <span className="hidden text-slate-300 sm:inline">|</span>
             <span>
               <strong className="font-serif text-[#9A7B4F]">X</strong> &middot; Exchange,
               Connections &amp; Opportunities
@@ -349,7 +349,7 @@ export default async function HomePage() {
                 id="q"
                 name="q"
                 type="text"
-                placeholder="Search locality or city (e.g., Juhapura, Sarkhej, Ahmedabad)"
+                placeholder="Search locality or city (e.g., Juhapura)"
                 className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
               />
             </div>
