@@ -520,12 +520,14 @@ export function RexAiConcierge() {
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Open REX AI Assistant"
-          className="group fixed bottom-16 right-4 z-40 flex cursor-pointer flex-col items-center lg:bottom-6 lg:right-6"
+          className="group fixed bottom-[72px] right-4 z-40 flex cursor-pointer flex-col items-center lg:bottom-6 lg:right-6"
         >
-          <span className="relative flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-[#0B1120] via-[#132038] to-[#0B1120] text-[#2DD4BF] shadow-[0_8px_24px_rgba(45,212,191,0.32)] ring-2 ring-[#2DD4BF]/70 transition duration-200 group-hover:scale-105 group-hover:ring-[#E5C99B]">
-            <Sparkles className="h-5 w-5 text-[#2DD4BF] drop-shadow-[0_0_8px_rgba(45,212,191,0.8)]" />
+          <span className="rounded-full bg-gradient-to-br from-[#2DD4BF] via-[#22D3EE]/75 to-[#E5C99B] p-[2.5px] shadow-[0_6px_22px_rgba(45,212,191,0.45)] transition duration-200 group-hover:scale-105 group-hover:shadow-[0_8px_28px_rgba(45,212,191,0.65)]">
+            <span className="flex h-[50px] w-[50px] items-center justify-center rounded-full bg-[radial-gradient(circle_at_30%_30%,#162A3E,#08101E_75%)]">
+              <Sparkles className="-translate-y-0.5 h-6 w-6 text-[#5EEAD4] drop-shadow-[0_0_10px_rgba(45,212,191,0.9)]" />
+            </span>
           </span>
-          <span className="-mt-2 rounded-full border border-[#E5C99B]/60 bg-[#0B1120] px-2 py-0.5 text-[9px] font-bold tracking-wider text-[#E5C99B] shadow-md">
+          <span className="relative z-10 -mt-2.5 rounded-full border border-slate-600/80 bg-[#0B1120] px-2.5 py-0.5 text-[9px] font-bold tracking-wider text-white shadow-md">
             REX AI
           </span>
         </button>
