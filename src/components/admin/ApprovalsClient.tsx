@@ -183,9 +183,20 @@ export function ApprovalsClient({ items }: { items: AdminSubmissionItem[] }) {
                   {item.leakage_flags && item.leakage_flags.length > 0 && (
                     <Badge variant="danger">
                       <AlertTriangle className="h-3 w-3" />
-                      {item.leakage_flags.length} Contact Leakage Flag(s)
+                      {item.leakage_flags.some((f) => f.field?.startsWith("photo_"))
+                        ? "Photo Flagged"
+                        : "Text Contact Leakage"}{" "}
+                      ({item.leakage_flags.length})
                     </Badge>
                   )}
+                  {item.admin_notes?.includes("Resubmitted by lister") && (
+                    <Badge variant="bronze">Resubmitted After Correction</Badge>
+                  )}
+                  {(item.status === "submitted" || item.status === "under_review") &&
+                    (!item.leakage_flags || item.leakage_flags.length === 0) &&
+                    !item.admin_notes?.includes("Resubmitted by lister") && (
+                      <Badge variant="navy">Verification Review</Badge>
+                    )}
                 </div>
                 <h2 className="text-lg font-semibold text-slate-900">
                   {item.property?.title || "Untitled"}

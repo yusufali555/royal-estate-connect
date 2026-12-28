@@ -193,7 +193,10 @@ export async function POST(request: Request) {
 
     await supabase
       .from("property_submissions")
-      .update({ status: "submitted" })
+      .update({
+        status: "submitted",
+        admin_notes: "Resubmitted by lister after correction — please re-check.",
+      })
       .eq("property_id", prop.id);
 
     await supabase.from("audit_logs").insert({
