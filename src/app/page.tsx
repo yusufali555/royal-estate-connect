@@ -12,7 +12,6 @@ import {
   Landmark,
   Lock,
   MapPin,
-  ShieldCheck,
   Store,
   Trees,
   Users,
@@ -85,86 +84,16 @@ export default async function HomePage() {
 
   return (
     <div>
-      {/* 1. Top Branding & Hero Section */}
-      <section className="border-b border-slate-200 bg-gradient-to-b from-[#FAF9F6] to-white">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
-          <div className="grid items-center gap-10 lg:grid-cols-12">
-            <div className="space-y-5 lg:col-span-7">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="bronze">
-                  <MapPin className="h-3.5 w-3.5" />
-                  <T k="hero.badgeLocation" />
-                </Badge>
-                <Badge variant="neutral">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
-                  <T k="hero.badgePrivacy" />
-                </Badge>
-              </div>
-
-              <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-5xl sm:leading-[1.12]">
-                <T k="hero.title" />
-              </h1>
-
-              <p className="max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
-                <T k="hero.subtitle" />
-              </p>
-            </div>
-
-            {/* Institutional Trust Card */}
-            <div className="lg:col-span-5">
-              <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#9A7B4F]">
-                  <T k="hero.protectsTitle" />
-                </p>
-                <div className="mt-4 space-y-4">
-                  {[
-                    {
-                      icon: Lock,
-                      titleKey: "hero.protect1Title" as const,
-                      descKey: "hero.protect1Desc" as const,
-                    },
-                    {
-                      icon: CheckCircle2,
-                      titleKey: "hero.protect2Title" as const,
-                      descKey: "hero.protect2Desc" as const,
-                    },
-                    {
-                      icon: Handshake,
-                      titleKey: "hero.protect3Title" as const,
-                      descKey: "hero.protect3Desc" as const,
-                    },
-                  ].map((item) => (
-                    <div key={item.titleKey} className="flex items-start gap-3">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white">
-                        <item.icon className="h-4 w-4 text-[#D6B88C]" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-slate-900">
-                          <T k={item.titleKey} />
-                        </p>
-                        <p className="text-xs leading-relaxed text-slate-500">
-                          <T k={item.descKey} />
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Featured Listings */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      {/* 1. Featured Listings (Top of Homepage) */}
+      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#9A7B4F]">
               <T k="home.featuredEyebrow" />
             </p>
-            <h2 className="mt-1 text-2xl font-bold text-slate-900">
+            <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
               <T k="home.featuredTitle" />
-            </h2>
+            </h1>
             <p className="mt-1 text-sm text-slate-500">
               {liveListings.length > 0 ? (
                 <T k="home.featuredLiveDesc" />
