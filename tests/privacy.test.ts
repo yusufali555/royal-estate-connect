@@ -23,9 +23,32 @@ describe("Privacy & Anti-Leakage Controls", () => {
     const flags = detectContactLeakage({
       title: "Spacious 3BHK Apartment in Andheri West",
       description:
-        "Well-ventilated 3BHK with 2 balconies, covered parking, and 24x7 security.",
+        "Well-ventilated 3BHK with 2 balconies, covered parking, ₹65,00,000 asking price, and 24x7 security.",
     });
     assert.equal(flags.length, 0);
+  });
+
+  it("flags disguised phone numbers with special chars, emojis, Gujarati/Hindi digits, and spelled words", () => {
+    const starFlags = detectContactLeakage({
+      description: "Contact on 9*8*7*6*5*4*3*2*1*0 or 9/8/7/6/5/4/3/2/1/0",
+    });
+    assert.ok(starFlags.some((f) => f.type === "phone_number"));
+
+    const emojiAndIndicFlags = detectContactLeakage({
+      description: "9️⃣8️⃣7️⃣6️⃣5️⃣4️⃣3️⃣2️⃣1️⃣0️⃣ and ૯૮૭૬૫૪૩૨૧૦",
+    });
+    assert.ok(emojiAndIndicFlags.some((f) => f.type === "phone_number"));
+
+    const spelledFlags = detectContactLeakage({
+      description: "nine eight seven six five four three two one zero",
+    });
+    assert.ok(spelledFlags.some((f) => f.type === "phone_number"));
+
+    const emailFlags = detectContactLeakage({
+      description: "Mail owner [at] gmail [dot] com or insta: @propertydeal",
+    });
+    assert.ok(emailFlags.some((f) => f.type === "email_address"));
+    assert.ok(emailFlags.some((f) => f.type === "social_or_external_link"));
   });
 
   it("rounds exact GPS coordinates to 2 decimal places", () => {
