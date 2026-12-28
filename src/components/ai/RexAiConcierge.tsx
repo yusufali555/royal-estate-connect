@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Bot,
   CalendarClock,
+  Camera,
   CheckCircle2,
   ExternalLink,
   Mic,
@@ -90,6 +91,25 @@ export function RexAiConcierge() {
   const [visitTime, setVisitTime] = useState("");
   const [savingLead, setSavingLead] = useState(false);
   const [leadSavedCode, setLeadSavedCode] = useState<string | null>(null);
+
+  // Assisted property listing state inside chat (for non-tech owners & brokers)
+  const [showAssistedListing, setShowAssistedListing] = useState(false);
+  const [assistedListerType, setAssistedListerType] = useState<
+    "owner" | "broker_referrer"
+  >("owner");
+  const [assistedIntent, setAssistedIntent] = useState<"sale" | "rent">("sale");
+  const [assistedCategory, setAssistedCategory] = useState<
+    "flat" | "house" | "shop" | "plot"
+  >("flat");
+  const [assistedLocality, setAssistedLocality] = useState("");
+  const [assistedCity, setAssistedCity] = useState("Ahmedabad");
+  const [assistedPrice, setAssistedPrice] = useState("");
+  const [assistedDetails, setAssistedDetails] = useState("");
+  const [assistedOwnerName, setAssistedOwnerName] = useState("");
+  const [assistedOwnerMobile, setAssistedOwnerMobile] = useState("");
+  const [assistedPhotos, setAssistedPhotos] = useState<File[]>([]);
+  const [savingAssisted, setSavingAssisted] = useState(false);
+  const [assistedError, setAssistedError] = useState<string | null>(null);
 
   const greeting =
     lang === "hi"
@@ -358,6 +378,13 @@ export function RexAiConcierge() {
       if (data?.suggestedAction === "capture_lead") {
         setShowLeadForm(true);
       }
+      if (data?.suggestedAction === "list_property") {
+        setAssistedListerType("owner");
+        setShowAssistedListing(true);
+      }
+      if (data?.suggestedAction === "join_broker") {
+        setAssistedListerType("broker_referrer");
+      }
 
       setMessages((prev) => [
         ...prev,
@@ -418,6 +445,62 @@ export function RexAiConcierge() {
       }
     } finally {
       setSavingLead(false);
+    }
+  }
+
+  async function handleSaveAssistedListing(e: React.FormEvent) {
+    e.preventDefault();
+    setAssistedError(null);
+    if (
+      !assistedLocality.trim() ||
+      !assistedPrice.trim() ||
+      !assistedOwnerName.trim() ||
+      !assistedOwnerMobile.trim()
+    ) {
+      setAssistedError("Please fill locality, price, your name, and mobile number.");
+      return;
+    }
+
+    setSavingAssisted(true);
+    try {
+      const fd = new FormData();
+      fd.append("listerType", assistedListerType);
+      fd.append("intent", assistedIntent);
+      fd.append("category", assistedCategory);
+      fd.append("locality", assistedLocality.trim());
+      fd.append("city", assistedCity.trim() || "Ahmedabad");
+      fd.append("askingPrice", assistedPrice.trim());
+      fd.append("details", assistedDetails.trim() || lastQuery);
+      fd.append("ownerName", assistedOwnerName.trim());
+      fd.append("ownerMobile", assistedOwnerMobile.trim());
+      fd.append("lang", lang);
+      assistedPhotos.slice(0, 5).forEach((file) => fd.append("photos", file));
+
+      const res = await fetch("/api/ai/assisted-listing", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAssistedError(data?.error || "Could not submit listing.");
+        return;
+      }
+
+      setShowAssistedListing(false);
+      setAssistedLocality("");
+      setAssistedPrice("");
+      setAssistedDetails("");
+      setAssistedOwnerName("");
+      setAssistedOwnerMobile("");
+      setAssistedPhotos([]);
+      setMessages((prev) => [
+        ...prev,
+        { id: nextMsgId("assisted"), role: "assistant", text: data.reply },
+      ]);
+    } catch {
+      setAssistedError("Network error while uploading. Please try again.");
+    } finally {
+      setSavingAssisted(false);
     }
   }
 
@@ -555,25 +638,59 @@ export function RexAiConcierge() {
                   )}
 
                   {msg.suggestedAction === "list_property" && (
-                    <div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAssistedListerType("owner");
+                          setShowAssistedListing(true);
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#E5C99B] px-3 py-1.5 text-[11px] font-semibold text-[#0B1120] hover:bg-[#d7b682]"
+                      >
+                        <Camera className="h-3 w-3" />
+                        {lang === "hi"
+                          ? "यहीं फोटो और डिटेल भेजें"
+                          : lang === "gu"
+                            ? "અહીં ફોટા અને વિગત મોકલો"
+                            : lang === "hinglish"
+                              ? "Yahi Photos & Details Bhejein"
+                              : "Submit Details & Photos Here"}
+                      </button>
                       <Link
                         href="/register?role=owner"
                         onClick={() => setOpen(false)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#E5C99B] px-3 py-1.5 text-[11px] font-semibold text-[#0B1120] hover:bg-[#d7b682]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-600 bg-[#131D31] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:border-slate-400"
                       >
-                        List Property Free <ExternalLink className="h-3 w-3" />
+                        Register <ExternalLink className="h-3 w-3" />
                       </Link>
                     </div>
                   )}
 
                   {msg.suggestedAction === "join_broker" && (
-                    <div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAssistedListerType("broker_referrer");
+                          setShowAssistedListing(true);
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#E5C99B] px-3 py-1.5 text-[11px] font-semibold text-[#0B1120] hover:bg-[#d7b682]"
+                      >
+                        <Camera className="h-3 w-3" />
+                        {lang === "hi"
+                          ? "ब्रोकर प्रॉपर्टी भेजें"
+                          : lang === "gu"
+                            ? "બ્રોકર પ્રોપર્ટી મોકલો"
+                            : lang === "hinglish"
+                              ? "Broker Property Bhejein"
+                              : "Submit Property as Broker"}
+                      </button>
                       <Link
                         href="/register?role=broker"
                         onClick={() => setOpen(false)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#E5C99B] px-3 py-1.5 text-[11px] font-semibold text-[#0B1120] hover:bg-[#d7b682]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-600 bg-[#131D31] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:border-slate-400"
                       >
-                        Join as Referrer / Broker <ExternalLink className="h-3 w-3" />
+                        Join as Broker <ExternalLink className="h-3 w-3" />
                       </Link>
                     </div>
                   )}
@@ -745,6 +862,195 @@ export function RexAiConcierge() {
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     {savingLead ? "Saving..." : "Submit to REX Team"}
+                  </button>
+                </form>
+              )}
+
+              {/* Assisted Property Listing Form (No Login Needed -> Goes to /admin/approvals) */}
+              {showAssistedListing && (
+                <form
+                  onSubmit={handleSaveAssistedListing}
+                  className="space-y-2.5 rounded-xl border border-[#E5C99B]/40 bg-[#131D31] p-3 text-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <p className="font-semibold text-[#E5C99B]">
+                      {lang === "hi"
+                        ? "REX AI से प्रॉपर्टी लिस्ट करें"
+                        : lang === "gu"
+                          ? "REX AI થી પ્રોપર્ટી લિસ્ટ કરો"
+                          : lang === "hinglish"
+                            ? "REX AI Se Property List Karein"
+                            : "Submit Property via REX AI"}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowAssistedListing(false)}
+                      className="text-[10px] text-slate-400 hover:text-white"
+                    >
+                      Close
+                    </button>
+                  </div>
+
+                  {/* Role pills: Owner vs Broker/Referrer */}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setAssistedListerType("owner")}
+                      className={`cursor-pointer rounded-lg border px-2 py-1 text-[11px] font-medium ${
+                        assistedListerType === "owner"
+                          ? "border-[#2DD4BF] bg-[#2DD4BF]/15 text-[#2DD4BF]"
+                          : "border-slate-700 bg-[#0B1120] text-slate-300"
+                      }`}
+                    >
+                      Property Owner
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAssistedListerType("broker_referrer")}
+                      className={`cursor-pointer rounded-lg border px-2 py-1 text-[11px] font-medium ${
+                        assistedListerType === "broker_referrer"
+                          ? "border-[#E5C99B] bg-[#E5C99B]/15 text-[#E5C99B]"
+                          : "border-slate-700 bg-[#0B1120] text-slate-300"
+                      }`}
+                    >
+                      Broker / Referrer
+                    </button>
+                  </div>
+
+                  {/* Intent & Category pills */}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setAssistedIntent("sale")}
+                      className={`cursor-pointer rounded-lg border px-2 py-1 text-[11px] font-medium ${
+                        assistedIntent === "sale"
+                          ? "border-[#2DD4BF] bg-[#2DD4BF]/15 text-[#2DD4BF]"
+                          : "border-slate-700 bg-[#0B1120] text-slate-300"
+                      }`}
+                    >
+                      Sell
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAssistedIntent("rent")}
+                      className={`cursor-pointer rounded-lg border px-2 py-1 text-[11px] font-medium ${
+                        assistedIntent === "rent"
+                          ? "border-[#2DD4BF] bg-[#2DD4BF]/15 text-[#2DD4BF]"
+                          : "border-slate-700 bg-[#0B1120] text-slate-300"
+                      }`}
+                    >
+                      Rent
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-1">
+                    {(["flat", "house", "shop", "plot"] as const).map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setAssistedCategory(cat)}
+                        className={`cursor-pointer rounded-lg border px-1.5 py-1 text-[10px] font-semibold capitalize ${
+                          assistedCategory === cat
+                            ? "border-[#E5C99B] bg-[#E5C99B] text-[#0B1120]"
+                            : "border-slate-700 bg-[#0B1120] text-slate-300"
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <input
+                      type="text"
+                      required
+                      value={assistedLocality}
+                      onChange={(e) => setAssistedLocality(e.target.value)}
+                      placeholder="Area (e.g. Juhapura)"
+                      className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#2DD4BF] focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={assistedCity}
+                      onChange={(e) => setAssistedCity(e.target.value)}
+                      placeholder="City (Ahmedabad)"
+                      className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#2DD4BF] focus:outline-none"
+                    />
+                  </div>
+
+                  <input
+                    type="number"
+                    required
+                    min={1000}
+                    value={assistedPrice}
+                    onChange={(e) => setAssistedPrice(e.target.value)}
+                    placeholder="Expected Price in ₹ (e.g. 4500000)"
+                    className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#2DD4BF] focus:outline-none"
+                  />
+
+                  <input
+                    type="text"
+                    value={assistedDetails}
+                    onChange={(e) => setAssistedDetails(e.target.value)}
+                    placeholder="Details (e.g. 2BHK, 2nd floor, parking)"
+                    className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#2DD4BF] focus:outline-none"
+                  />
+
+                  {/* Photo Picker */}
+                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#2DD4BF]/50 bg-[#0B1120] px-2.5 py-2 text-[11px] font-medium text-[#2DD4BF] hover:border-[#2DD4BF]">
+                    <Camera className="h-3.5 w-3.5" />
+                    <span>
+                      {assistedPhotos.length > 0
+                        ? `${assistedPhotos.length} photo(s) selected`
+                        : "Add Photos from Phone (up to 5)"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files || []).slice(0, 5);
+                        setAssistedPhotos(files);
+                      }}
+                    />
+                  </label>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <input
+                      type="text"
+                      required
+                      value={assistedOwnerName}
+                      onChange={(e) => setAssistedOwnerName(e.target.value)}
+                      placeholder="Your Name"
+                      className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#2DD4BF] focus:outline-none"
+                    />
+                    <input
+                      type="tel"
+                      required
+                      value={assistedOwnerMobile}
+                      onChange={(e) => setAssistedOwnerMobile(e.target.value)}
+                      placeholder="Mobile Number"
+                      className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#2DD4BF] focus:outline-none"
+                    />
+                  </div>
+                  <p className="text-[10px] text-slate-400">
+                    Your number stays private &mdash; used only for Admin approval &amp; broker share.
+                  </p>
+
+                  {assistedError && (
+                    <p className="text-[11px] text-rose-400">{assistedError}</p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={savingAssisted}
+                    className="inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-lg bg-[#E5C99B] px-3 py-2 text-xs font-semibold text-[#0B1120] hover:bg-[#d7b682] disabled:opacity-60"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {savingAssisted
+                      ? "Uploading & Saving..."
+                      : "Send for Admin Approval"}
                   </button>
                 </form>
               )}
