@@ -1,8 +1,11 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import {
+  AlertTriangle,
   BarChart3,
+  ExternalLink,
   Flame,
   Plus,
   Search,
@@ -10,7 +13,10 @@ import {
   TrendingUp,
   Zap,
 } from "lucide-react";
-import type { LocalityIntelligence } from "@/lib/intelligence/market";
+import type {
+  LocalityIntelligence,
+  PriceOutlierAlert,
+} from "@/lib/intelligence/market";
 import { formatPrice } from "@/lib/format/currency";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
@@ -29,6 +35,7 @@ export interface FieldRateNote {
 
 interface AdminIntelligenceClientProps {
   localities: LocalityIntelligence[];
+  priceOutliers: PriceOutlierAlert[];
   initialNotes: FieldRateNote[];
 }
 
@@ -36,6 +43,7 @@ type SortMode = "demand" | "requirements" | "fastest" | "sale_rate";
 
 export function AdminIntelligenceClient({
   localities,
+  priceOutliers,
   initialNotes,
 }: AdminIntelligenceClientProps) {
   const [search, setSearch] = useState("");
@@ -219,6 +227,84 @@ export function AdminIntelligenceClient({
           </CardContent>
         </Card>
       </div>
+
+      {/* Price Alerts: Too High / Too Low Listings */}
+      <Card className="border-amber-200/90 bg-amber-50/20">
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <AlertTriangle className="h-5 w-5 text-amber-600" />
+                Price Alerts: Too High / Too Low Listings
+              </CardTitle>
+              <CardDescription>
+                Listings priced 35%+ above or below their locality average (compared by ₹/sq.ft., ₹/sq.yd., or asking price when 2+ comparables exist).
+              </CardDescription>
+            </div>
+            <Badge variant={priceOutliers.length > 0 ? "warning" : "neutral"}>
+              {priceOutliers.length} Flagged
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {priceOutliers.length === 0 ? (
+            <p className="py-4 text-xs text-slate-500">
+              No outlier listings detected right now. Whenever a broker or owner posts a property far above or below the locality average, it will appear here automatically.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {priceOutliers.map((alert) => (
+                <div
+                  key={alert.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="bronze">{alert.publicListingId}</Badge>
+                      <Badge
+                        variant={
+                          alert.direction === "too_high" ? "danger" : "warning"
+                        }
+                      >
+                        {alert.direction === "too_high"
+                          ? `Too High (+${alert.percentDiff}%)`
+                          : `Too Low (${alert.percentDiff}%)`}
+                      </Badge>
+                      <span className="text-xs font-medium text-slate-500">
+                        {alert.locality}, {alert.city} &bull;{" "}
+                        {alert.intent === "rent" ? "Rent" : "Sale"}
+                      </span>
+                    </div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {alert.title}
+                    </p>
+                    <p className="text-xs text-slate-600">
+                      Listed:{" "}
+                      <span className="font-semibold text-slate-900">
+                        {formatPrice(alert.askingPrice)}
+                        {alert.intent === "rent" ? "/mo" : ""}
+                      </span>{" "}
+                      &bull; {alert.reason} (Locality Avg:{" "}
+                      {alert.metricLabel === "Asking Price"
+                        ? formatPrice(alert.localityAvg)
+                        : `₹${alert.localityAvg.toLocaleString("en-IN")} ${alert.metricLabel}`}
+                      )
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={`/properties/${alert.id}`}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                    >
+                      Inspect <ExternalLink className="h-3 w-3" />
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Locality Intelligence Table */}
       <Card>

@@ -1,5 +1,7 @@
 export interface IntelPropertyRow {
   id: string;
+  public_listing_id?: string | null;
+  title?: string | null;
   city: string;
   locality: string;
   intent: "sale" | "rent";
@@ -10,6 +12,22 @@ export interface IntelPropertyRow {
   created_at: string;
   published_at: string | null;
   updated_at: string;
+}
+
+export interface PriceOutlierAlert {
+  id: string;
+  publicListingId: string;
+  title: string;
+  city: string;
+  locality: string;
+  intent: "sale" | "rent";
+  status: string;
+  askingPrice: number;
+  localityAvg: number;
+  percentDiff: number;
+  direction: "too_high" | "too_low";
+  metricLabel: "₹/sq.ft." | "₹/sq.yd." | "Asking Price";
+  reason: string;
 }
 
 export interface IntelRequirementRow {
@@ -264,4 +282,93 @@ export function buildLocalityIntelligence(input: {
       avgDaysToClose: avg(b.closeDurationsDays),
     };
   });
+}
+
+/**
+ * Flags active/submitted listings whose rate is >= 35% above or below
+ * the locality+intent average (preferring ₹/sq.ft. or ₹/sq.yd. when available).
+ */
+export function detectPriceOutliers(
+  properties: IntelPropertyRow[],
+  thresholdRatio = 0.35
+): PriceOutlierAlert[] {
+  const activeStatuses = new Set(["published", "submitted", "under_review"]);
+  const candidates = properties.filter(
+    (p) => activeStatuses.has(p.status) && Number(p.asking_price) > 0
+  );
+
+  // Group by (city, locality, intent)
+  const groups = new Map<string, IntelPropertyRow[]>();
+  for (const p of candidates) {
+    const norm = normalizePlace(p.city, p.locality);
+    const gKey = `${norm.key}::${p.intent}`;
+    const list = groups.get(gKey) ?? [];
+    list.push(p);
+    groups.set(gKey, list);
+  }
+
+  const alerts: PriceOutlierAlert[] = [];
+
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+
+    // Compute group averages for per-sqft, per-sqyd, and total asking price
+    const sqFtRates = group
+      .filter((p) => p.carpet_area_sqft && p.carpet_area_sqft > 0)
+      .map((p) => Number(p.asking_price) / Number(p.carpet_area_sqft));
+    const sqYdRates = group
+      .filter((p) => p.plot_area_sq_yd && p.plot_area_sq_yd > 0)
+      .map((p) => Number(p.asking_price) / Number(p.plot_area_sq_yd));
+    const prices = group.map((p) => Number(p.asking_price));
+
+    const avgSqFt = sqFtRates.length >= 2 ? avg(sqFtRates) : null;
+    const avgSqYd = sqYdRates.length >= 2 ? avg(sqYdRates) : null;
+    const avgPrice = avg(prices);
+
+    for (const p of group) {
+      let value = Number(p.asking_price);
+      let baseline = avgPrice;
+      let metricLabel: PriceOutlierAlert["metricLabel"] = "Asking Price";
+
+      if (avgSqFt && p.carpet_area_sqft && p.carpet_area_sqft > 0) {
+        value = Number(p.asking_price) / Number(p.carpet_area_sqft);
+        baseline = avgSqFt;
+        metricLabel = "₹/sq.ft.";
+      } else if (avgSqYd && p.plot_area_sq_yd && p.plot_area_sq_yd > 0) {
+        value = Number(p.asking_price) / Number(p.plot_area_sq_yd);
+        baseline = avgSqYd;
+        metricLabel = "₹/sq.yd.";
+      }
+
+      if (!baseline || baseline <= 0) continue;
+
+      const diffRatio = (value - baseline) / baseline;
+      if (Math.abs(diffRatio) < thresholdRatio) continue;
+
+      const direction: PriceOutlierAlert["direction"] =
+        diffRatio > 0 ? "too_high" : "too_low";
+      const percentDiff = Math.round(diffRatio * 100);
+
+      alerts.push({
+        id: p.id,
+        publicListingId: p.public_listing_id || p.id.slice(0, 8),
+        title: p.title || "Untitled Property",
+        city: p.city,
+        locality: p.locality,
+        intent: p.intent,
+        status: p.status,
+        askingPrice: Number(p.asking_price),
+        localityAvg: Math.round(baseline),
+        percentDiff,
+        direction,
+        metricLabel,
+        reason:
+          direction === "too_high"
+            ? `${Math.abs(percentDiff)}% above ${p.locality} avg (${metricLabel})`
+            : `${Math.abs(percentDiff)}% below ${p.locality} avg (${metricLabel})`,
+      });
+    }
+  }
+
+  return alerts.sort((a, b) => Math.abs(b.percentDiff) - Math.abs(a.percentDiff));
 }

@@ -5,6 +5,7 @@ import { getCurrentUserContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import {
   buildLocalityIntelligence,
+  detectPriceOutliers,
   type IntelPropertyRow,
   type IntelRequirementRow,
 } from "@/lib/intelligence/market";
@@ -41,7 +42,7 @@ export default async function AdminIntelligencePage() {
         supabase
           .from("properties")
           .select(
-            "id, city, locality, intent, asking_price, carpet_area_sqft, plot_area_sq_yd, status, created_at, published_at, updated_at"
+            "id, public_listing_id, title, city, locality, intent, asking_price, carpet_area_sqft, plot_area_sq_yd, status, created_at, published_at, updated_at"
           )
           .is("deleted_at", null)
           .limit(500),
@@ -95,14 +96,18 @@ export default async function AdminIntelligencePage() {
     })),
   ];
 
+  const propertyRows = (propsRes.data ?? []) as IntelPropertyRow[];
+
   const localities = buildLocalityIntelligence({
-    properties: (propsRes.data ?? []) as IntelPropertyRow[],
+    properties: propertyRows,
     requirements,
     enquiries: enqRes.data ?? [],
     siteVisits: visitsRes.data ?? [],
     likes: likesRes.data ?? [],
     deals: dealsRes.data ?? [],
   });
+
+  const priceOutliers = detectPriceOutliers(propertyRows);
 
   const initialNotes: FieldRateNote[] = (notesRes.data ?? []).map((row) => {
     const meta = (row.metadata ?? {}) as Record<string, string>;
@@ -140,6 +145,7 @@ export default async function AdminIntelligencePage() {
 
       <AdminIntelligenceClient
         localities={localities}
+        priceOutliers={priceOutliers}
         initialNotes={initialNotes}
       />
     </div>

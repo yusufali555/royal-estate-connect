@@ -1,6 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildLocalityIntelligence } from "../src/lib/intelligence/market.ts";
+import {
+  buildLocalityIntelligence,
+  detectPriceOutliers,
+} from "../src/lib/intelligence/market.ts";
 
 describe("Market Intelligence Aggregation Engine", () => {
   it("computes sale/rent rates, per-sqft, demand score, supply gap, and closing speed", () => {
@@ -85,5 +88,77 @@ describe("Market Intelligence Aggregation Engine", () => {
     const sarkhej = rows.find((r) => r.locality === "Sarkhej");
     assert.ok(sarkhej);
     assert.equal(sarkhej.saleAvgPerSqYd, 50000);
+  });
+
+  it("flags listings priced too high or too low compared to locality average", () => {
+    const alerts = detectPriceOutliers([
+      {
+        id: "a1",
+        public_listing_id: "PC-PUB-101",
+        title: "Normal 3BHK",
+        city: "Ahmedabad",
+        locality: "Juhapura",
+        intent: "sale",
+        asking_price: 6000000,
+        carpet_area_sqft: null,
+        plot_area_sq_yd: null,
+        status: "published",
+        created_at: "2026-12-01T00:00:00Z",
+        published_at: "2026-12-01T00:00:00Z",
+        updated_at: "2026-12-01T00:00:00Z",
+      },
+      {
+        id: "a2",
+        public_listing_id: "PC-PUB-102",
+        title: "Normal 3BHK 2",
+        city: "Ahmedabad",
+        locality: "Juhapura",
+        intent: "sale",
+        asking_price: 6200000,
+        carpet_area_sqft: null,
+        plot_area_sq_yd: null,
+        status: "published",
+        created_at: "2026-12-01T00:00:00Z",
+        published_at: "2026-12-01T00:00:00Z",
+        updated_at: "2026-12-01T00:00:00Z",
+      },
+      {
+        id: "a3",
+        public_listing_id: "PC-PUB-103",
+        title: "Overpriced Villa",
+        city: "Ahmedabad",
+        locality: "Juhapura",
+        intent: "sale",
+        asking_price: 18000000,
+        carpet_area_sqft: null,
+        plot_area_sq_yd: null,
+        status: "published",
+        created_at: "2026-12-01T00:00:00Z",
+        published_at: "2026-12-01T00:00:00Z",
+        updated_at: "2026-12-01T00:00:00Z",
+      },
+      {
+        id: "a4",
+        public_listing_id: "PC-PUB-104",
+        title: "Suspiciously Cheap Flat",
+        city: "Ahmedabad",
+        locality: "Juhapura",
+        intent: "sale",
+        asking_price: 1500000,
+        carpet_area_sqft: null,
+        plot_area_sq_yd: null,
+        status: "published",
+        created_at: "2026-12-01T00:00:00Z",
+        published_at: "2026-12-01T00:00:00Z",
+        updated_at: "2026-12-01T00:00:00Z",
+      },
+    ]);
+
+    const high = alerts.find((a) => a.id === "a3");
+    const low = alerts.find((a) => a.id === "a4");
+    assert.ok(high);
+    assert.equal(high.direction, "too_high");
+    assert.ok(low);
+    assert.equal(low.direction, "too_low");
   });
 });
