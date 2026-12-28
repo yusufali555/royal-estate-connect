@@ -7,6 +7,7 @@ import { SignOutButton } from "@/components/auth/SignOutButton";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { AlertBanner } from "@/components/ui/States";
+import { LanguageSwitcher, T } from "@/components/i18n/LanguageProvider";
 
 export default async function DashboardPage() {
   const ctx = await getCurrentUserContext();
@@ -56,6 +57,20 @@ export default async function DashboardPage() {
           <SignOutButton />
         </div>
       </div>
+
+      <Card className="border-slate-200 bg-white">
+        <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-6">
+          <div>
+            <p className="text-sm font-semibold text-slate-900">
+              <T k="lang.settingsTitle" />
+            </p>
+            <p className="text-xs text-slate-500">
+              <T k="lang.settingsDesc" />
+            </p>
+          </div>
+          <LanguageSwitcher />
+        </CardContent>
+      </Card>
 
       <div className="grid gap-6 md:grid-cols-3">
         <Card>

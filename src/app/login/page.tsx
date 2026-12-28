@@ -3,16 +3,17 @@
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
-import { brandConfig } from "@/config/brand";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/FormFields";
 import { AlertBanner } from "@/components/ui/States";
+import { LanguageSwitcher, useLanguage } from "@/components/i18n/LanguageProvider";
 
 function LoginForm() {
   const configured = isSupabaseConfigured();
+  const { t } = useLanguage();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -57,12 +58,13 @@ function LoginForm() {
         <div className="mb-2 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white">
           <ShieldCheck className="h-5 w-5" />
         </div>
-        <CardTitle>Sign in to {brandConfig.name}</CardTitle>
-        <CardDescription>
-          Access your private dashboard, enquiries, requirements, and deal workflows.
-        </CardDescription>
+        <CardTitle>{t("auth.signInTitle")}</CardTitle>
+        <CardDescription>{t("auth.signInDesc")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+          <LanguageSwitcher showLabel />
+        </div>
         {!configured && (
           <AlertBanner variant="warning" title="Database Connection Pending">
             Configure <code className="font-mono text-xs">.env.local</code> with your

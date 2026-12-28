@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/FormFields";
 import { AlertBanner } from "@/components/ui/States";
+import { LanguageSwitcher } from "@/components/i18n/LanguageProvider";
 
 function RegisterForm() {
   const searchParams = useSearchParams();
@@ -166,6 +167,9 @@ function RegisterForm() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <LanguageSwitcher showLabel />
+            </div>
             {!configured && (
               <AlertBanner variant="warning" title="Database Connection Pending">
                 Configure <code className="font-mono text-xs">.env.local</code> with your

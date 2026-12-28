@@ -26,6 +26,7 @@ import { PUBLIC_PROPERTY_SELECT } from "@/lib/privacy/sanitize";
 import type { PublicProperty } from "@/types/database";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent } from "@/components/ui/Card";
+import { T } from "@/components/i18n/LanguageProvider";
 
 export const revalidate = 60;
 
@@ -101,14 +102,11 @@ export default async function HomePage() {
               </div>
 
               <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-5xl sm:leading-[1.12]">
-                Verified real estate discovery, governed with total privacy.
+                <T k="hero.title" />
               </h1>
 
               <p className="max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
-                Serving <span className="font-semibold text-slate-900">Ahmedabad &amp; Gujarat</span>{" "}
-                with centrally verified residential, commercial, and land listings. Browse
-                approved homes, commercial spaces, and plots without spam calls or
-                unverified brokers.
+                <T k="hero.subtitle" />
               </p>
             </div>
 
@@ -161,7 +159,7 @@ export default async function HomePage() {
               Privacy-Protected Showcase
             </p>
             <h2 className="mt-1 text-2xl font-bold text-slate-900">
-              Featured Listings
+              <T k="home.featuredTitle" />
             </h2>
             <p className="mt-1 text-sm text-slate-500">
               {liveListings.length > 0
@@ -315,7 +313,7 @@ export default async function HomePage() {
               Search Inventory
             </p>
             <h2 className="mt-1 text-xl font-bold text-slate-900">
-              Explore Properties by Category &amp; Locality
+              <T k="home.searchHeading" />
             </h2>
           </div>
 
@@ -359,7 +357,7 @@ export default async function HomePage() {
                 className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white transition hover:bg-slate-800"
               >
                 <Search className="h-4 w-4" />
-                Explore Properties
+                <T k="home.searchBtn" />
               </button>
             </div>
           </form>
@@ -394,7 +392,7 @@ export default async function HomePage() {
               Browse by Category
             </p>
             <h2 className="mt-1 text-2xl font-bold text-slate-900">
-              Explore Verified Property Segments
+              <T k="home.segmentsTitle" />
             </h2>
           </div>
           <Link href="/search" className="text-xs font-semibold text-slate-700 hover:underline">
@@ -513,7 +511,7 @@ export default async function HomePage() {
                   Brokers &amp; Referrers
                 </span>
               </div>
-              <h2 className="text-xl font-bold text-white">Independent Broker Network</h2>
+              <h2 className="text-xl font-bold text-white"><T k="home.brokerNetwork" /></h2>
               <p className="text-sm leading-relaxed text-slate-200">
                 Independent brokers and referrers collaborate securely on shared inventory
                 and buyer mandates with documented brokerage splits, Deal IDs, and
@@ -539,7 +537,7 @@ export default async function HomePage() {
                 </span>
               </div>
               <h2 className="text-xl font-bold text-slate-900">
-                Builder &amp; Channel Partner Hub
+                <T k="home.cpHub" />
               </h2>
               <p className="text-sm leading-relaxed text-slate-600">
                 Developers publish RERA-verified projects, approved brochures, and official
@@ -561,7 +559,7 @@ export default async function HomePage() {
       <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
           <h2 className="text-2xl font-bold text-slate-900">
-            Why {brandConfig.name}?
+            <T k="home.whyTitle" />
           </h2>
           <p className="mt-2 text-sm text-slate-600">
             Built for serious transactions where privacy, verification, and accountability matter.
@@ -599,7 +597,7 @@ export default async function HomePage() {
         <div className="mt-12 grid gap-4 rounded-2xl border border-slate-200 bg-white p-6 sm:grid-cols-2 sm:p-8">
           <div className="space-y-2">
             <h3 className="text-lg font-bold text-slate-900">
-              Have a property to sell or lease?
+              <T k="home.ctaListTitle" />
             </h3>
             <p className="text-sm text-slate-600">
               List your property for free. Your contact details stay private while our team qualifies enquiries.
@@ -608,12 +606,12 @@ export default async function HomePage() {
               href="/register?role=owner"
               className="mt-2 inline-flex items-center rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
             >
-              List Your Property Free
+              <T k="home.ctaListBtn" />
             </Link>
           </div>
           <div className="space-y-2 border-t border-slate-100 pt-4 sm:border-l sm:border-t-0 sm:pl-8 sm:pt-0">
             <h3 className="text-lg font-bold text-slate-900">
-              Looking to buy or rent a property?
+              <T k="home.ctaReqTitle" />
             </h3>
             <p className="text-sm text-slate-600">
               Share your budget, preferred locality, and requirements to get matched against verified inventory.
@@ -622,7 +620,7 @@ export default async function HomePage() {
               href="/register?role=buyer"
               className="mt-2 inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-50"
             >
-              Submit Buyer / Tenant Requirement
+              <T k="home.ctaReqBtn" />
             </Link>
           </div>
         </div>

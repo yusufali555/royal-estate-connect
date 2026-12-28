@@ -6,9 +6,21 @@ import { Menu, X } from "lucide-react";
 import { PUBLIC_NAV_LINKS } from "@/config/brand";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { GetRexAppButton } from "@/components/pwa/GetRexAppButton";
+import { LanguageSwitcher, useLanguage } from "@/components/i18n/LanguageProvider";
+import type { TranslationKey } from "@/lib/i18n/translations";
+
+const NAV_KEY_BY_HREF: Record<string, TranslationKey> = {
+  "/buy": "nav.buy",
+  "/rent": "nav.rent",
+  "/commercial": "nav.commercial",
+  "/land-plots": "nav.landPlots",
+  "/projects": "nav.projects",
+  "/how-it-works": "nav.howItWorks",
+};
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { t } = useLanguage();
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
@@ -24,41 +36,45 @@ export function Navbar() {
               href={link.href}
               className="text-sm font-medium text-slate-600 transition hover:text-slate-900"
             >
-              {link.label}
+              {NAV_KEY_BY_HREF[link.href] ? t(NAV_KEY_BY_HREF[link.href]) : link.label}
             </Link>
           ))}
         </nav>
 
         <div className="hidden items-center gap-2.5 lg:flex">
+          <LanguageSwitcher compact />
           <GetRexAppButton />
           <Link
             href="/login"
             className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
           >
-            Sign In
+            {t("nav.signIn")}
           </Link>
           <Link
             href="/register"
             className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
           >
-            Register
+            {t("nav.register")}
           </Link>
           <Link
             href="/register?role=owner"
             className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
           >
-            List Property
+            {t("nav.listProperty")}
           </Link>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setMobileOpen(!mobileOpen)}
-          aria-label={mobileOpen ? "Close menu" : "Open menu"}
-          className="rounded-lg p-2 text-slate-700 hover:bg-slate-100 lg:hidden"
-        >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        <div className="flex items-center gap-2 lg:hidden">
+          <LanguageSwitcher compact />
+          <button
+            type="button"
+            onClick={() => setMobileOpen(!mobileOpen)}
+            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            className="rounded-lg p-2 text-slate-700 hover:bg-slate-100"
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
       {mobileOpen && (
@@ -71,7 +87,7 @@ export function Navbar() {
                 onClick={() => setMobileOpen(false)}
                 className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
               >
-                {link.label}
+                {NAV_KEY_BY_HREF[link.href] ? t(NAV_KEY_BY_HREF[link.href]) : link.label}
               </Link>
             ))}
           </nav>
@@ -85,14 +101,14 @@ export function Navbar() {
               onClick={() => setMobileOpen(false)}
               className="rounded-lg border border-slate-300 px-3 py-2 text-center text-sm font-medium text-slate-800"
             >
-              Sign In
+              {t("nav.signIn")}
             </Link>
             <Link
               href="/register"
               onClick={() => setMobileOpen(false)}
               className="rounded-lg bg-slate-900 px-3 py-2 text-center text-sm font-semibold text-white"
             >
-              Register
+              {t("nav.register")}
             </Link>
             </div>
           </div>

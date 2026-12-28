@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { ApproximateLocationMap } from "@/components/maps/ApproximateLocationMap";
 import { LikePropertyButton } from "@/components/marketplace/LikePropertyButton";
 import { PropertyEnquiryForm } from "@/components/marketplace/PropertyEnquiryForm";
+import { TranslateListingButton } from "@/components/properties/TranslateListingBlock";
 import { AlertBanner, LoadingState } from "@/components/ui/States";
 
 async function PropertyDetailContent({
@@ -191,9 +192,15 @@ async function PropertyDetailContent({
                 )}
               </div>
 
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">Overview</h2>
-                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-semibold text-slate-900">Overview</h2>
+                  <TranslateListingButton
+                    title={property.title}
+                    description={property.description}
+                  />
+                </div>
+                <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">
                   {property.description}
                 </p>
               </div>
