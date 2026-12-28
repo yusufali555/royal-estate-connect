@@ -19,7 +19,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Mobile quick navigation"
-      className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-md lg:hidden"
+      className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white lg:hidden"
     >
       <div className="mx-auto grid max-w-md grid-cols-5">
         {NAV_ITEMS.map((item) => {
@@ -31,6 +31,7 @@ export function MobileBottomNav() {
             <Link
               key={item.href}
               href={item.href}
+              prefetch={false}
               className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition ${
                 active ? "text-slate-900" : "text-slate-500 hover:text-slate-800"
               }`}

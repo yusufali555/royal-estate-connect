@@ -23,11 +23,11 @@ export function Footer() {
               Marketplace
             </h3>
             <ul className="mt-3 space-y-2 text-sm">
-              <li><Link href="/buy" className="hover:text-white">Buy Properties</Link></li>
-              <li><Link href="/rent" className="hover:text-white">Rent Properties</Link></li>
-              <li><Link href="/commercial" className="hover:text-white">Commercial</Link></li>
-              <li><Link href="/land-plots" className="hover:text-white">Land &amp; Plots</Link></li>
-              <li><Link href="/projects" className="hover:text-white">New Projects</Link></li>
+              <li><Link href="/buy" prefetch={false} className="hover:text-white">Buy Properties</Link></li>
+              <li><Link href="/rent" prefetch={false} className="hover:text-white">Rent Properties</Link></li>
+              <li><Link href="/commercial" prefetch={false} className="hover:text-white">Commercial</Link></li>
+              <li><Link href="/land-plots" prefetch={false} className="hover:text-white">Land &amp; Plots</Link></li>
+              <li><Link href="/projects" prefetch={false} className="hover:text-white">New Projects</Link></li>
             </ul>
           </div>
 
@@ -36,11 +36,11 @@ export function Footer() {
               Network &amp; Partners
             </h3>
             <ul className="mt-3 space-y-2 text-sm">
-              <li><Link href="/register?role=owner" className="hover:text-white">List Your Property</Link></li>
-              <li><Link href="/register?role=buyer" className="hover:text-white">Submit Buyer Requirement</Link></li>
-              <li><Link href="/register?role=broker" className="hover:text-white">Join as Broker</Link></li>
-              <li><Link href="/register?role=channel_partner" className="hover:text-white">Become a Channel Partner</Link></li>
-              <li><Link href="/register?role=builder" className="hover:text-white">Builder Onboarding</Link></li>
+              <li><Link href="/register?role=owner" prefetch={false} className="hover:text-white">List Your Property</Link></li>
+              <li><Link href="/register?role=buyer" prefetch={false} className="hover:text-white">Submit Buyer Requirement</Link></li>
+              <li><Link href="/register?role=broker" prefetch={false} className="hover:text-white">Join as Broker</Link></li>
+              <li><Link href="/register?role=channel_partner" prefetch={false} className="hover:text-white">Become a Channel Partner</Link></li>
+              <li><Link href="/register?role=builder" prefetch={false} className="hover:text-white">Builder Onboarding</Link></li>
             </ul>
           </div>
 
@@ -49,11 +49,11 @@ export function Footer() {
               Company &amp; Governance
             </h3>
             <ul className="mt-3 space-y-2 text-sm">
-              <li><Link href="/about" className="hover:text-white">About Platform</Link></li>
-              <li><Link href="/how-it-works" className="hover:text-white">How It Works</Link></li>
-              <li><Link href="/contact" className="hover:text-white">Contact &amp; Support</Link></li>
-              <li><Link href="/privacy" className="hover:text-white">Privacy Policy</Link></li>
-              <li><Link href="/terms" className="hover:text-white">Terms &amp; Conditions</Link></li>
+              <li><Link href="/about" prefetch={false} className="hover:text-white">About Platform</Link></li>
+              <li><Link href="/how-it-works" prefetch={false} className="hover:text-white">How It Works</Link></li>
+              <li><Link href="/contact" prefetch={false} className="hover:text-white">Contact &amp; Support</Link></li>
+              <li><Link href="/privacy" prefetch={false} className="hover:text-white">Privacy Policy</Link></li>
+              <li><Link href="/terms" prefetch={false} className="hover:text-white">Terms &amp; Conditions</Link></li>
             </ul>
           </div>
         </div>
