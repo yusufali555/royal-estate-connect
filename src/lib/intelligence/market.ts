@@ -1,0 +1,267 @@
+export interface IntelPropertyRow {
+  id: string;
+  city: string;
+  locality: string;
+  intent: "sale" | "rent";
+  asking_price: number;
+  carpet_area_sqft: number | null;
+  plot_area_sq_yd: number | null;
+  status: string;
+  created_at: string;
+  published_at: string | null;
+  updated_at: string;
+}
+
+export interface IntelRequirementRow {
+  preferred_city: string;
+  preferred_locality: string | null;
+  intent: "sale" | "rent";
+  budget_max: number;
+  status: string;
+}
+
+export interface IntelActivityRow {
+  property_id: string | null;
+}
+
+export interface IntelDealRow {
+  property_id: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LocalityIntelligence {
+  key: string;
+  city: string;
+  locality: string;
+  activeSaleCount: number;
+  activeRentCount: number;
+  saleAvgPrice: number | null;
+  saleMinPrice: number | null;
+  saleMaxPrice: number | null;
+  saleAvgPerSqFt: number | null;
+  saleAvgPerSqYd: number | null;
+  rentAvgPrice: number | null;
+  rentMinPrice: number | null;
+  rentMaxPrice: number | null;
+  rentAvgPerSqFt: number | null;
+  buyerReqCount: number;
+  tenantReqCount: number;
+  totalReqCount: number;
+  avgBuyerBudgetMax: number | null;
+  avgTenantBudgetMax: number | null;
+  enquiriesCount: number;
+  siteVisitsCount: number;
+  likesCount: number;
+  demandScore: number;
+  supplyGap: number;
+  closedDealsCount: number;
+  avgDaysToClose: number | null;
+}
+
+function normalizePlace(city: string | null | undefined, locality: string | null | undefined) {
+  const c = (city || "Ahmedabad").trim();
+  const l = (locality || "General").trim();
+  return {
+    key: `${c.toLowerCase()}::${l.toLowerCase()}`,
+    city: c,
+    locality: l,
+  };
+}
+
+function avg(nums: number[]): number | null {
+  if (nums.length === 0) return null;
+  return Math.round(nums.reduce((s, n) => s + n, 0) / nums.length);
+}
+
+export function buildLocalityIntelligence(input: {
+  properties: IntelPropertyRow[];
+  requirements: IntelRequirementRow[];
+  enquiries: IntelActivityRow[];
+  siteVisits: IntelActivityRow[];
+  likes: IntelActivityRow[];
+  deals: IntelDealRow[];
+}): LocalityIntelligence[] {
+  const propById = new Map<string, IntelPropertyRow>();
+  for (const p of input.properties) {
+    propById.set(p.id, p);
+  }
+
+  interface Bucket {
+    key: string;
+    city: string;
+    locality: string;
+    salePrices: number[];
+    salePerSqFt: number[];
+    salePerSqYd: number[];
+    rentPrices: number[];
+    rentPerSqFt: number[];
+    activeSaleCount: number;
+    activeRentCount: number;
+    buyerReqCount: number;
+    tenantReqCount: number;
+    buyerBudgets: number[];
+    tenantBudgets: number[];
+    enquiriesCount: number;
+    siteVisitsCount: number;
+    likesCount: number;
+    closeDurationsDays: number[];
+    closedDealsCount: number;
+  }
+
+  const buckets = new Map<string, Bucket>();
+
+  function getBucket(city: string | null | undefined, locality: string | null | undefined): Bucket {
+    const norm = normalizePlace(city, locality);
+    let b = buckets.get(norm.key);
+    if (!b) {
+      b = {
+        key: norm.key,
+        city: norm.city,
+        locality: norm.locality,
+        salePrices: [],
+        salePerSqFt: [],
+        salePerSqYd: [],
+        rentPrices: [],
+        rentPerSqFt: [],
+        activeSaleCount: 0,
+        activeRentCount: 0,
+        buyerReqCount: 0,
+        tenantReqCount: 0,
+        buyerBudgets: [],
+        tenantBudgets: [],
+        enquiriesCount: 0,
+        siteVisitsCount: 0,
+        likesCount: 0,
+        closeDurationsDays: [],
+        closedDealsCount: 0,
+      };
+      buckets.set(norm.key, b);
+    }
+    return b;
+  }
+
+  for (const p of input.properties) {
+    const b = getBucket(p.city, p.locality);
+    const price = Number(p.asking_price || 0);
+    if (price > 0) {
+      if (p.intent === "sale") {
+        b.salePrices.push(price);
+        if (p.carpet_area_sqft && p.carpet_area_sqft > 0) {
+          b.salePerSqFt.push(price / Number(p.carpet_area_sqft));
+        }
+        if (p.plot_area_sq_yd && p.plot_area_sq_yd > 0) {
+          b.salePerSqYd.push(price / Number(p.plot_area_sq_yd));
+        }
+      } else {
+        b.rentPrices.push(price);
+        if (p.carpet_area_sqft && p.carpet_area_sqft > 0) {
+          b.rentPerSqFt.push(price / Number(p.carpet_area_sqft));
+        }
+      }
+    }
+
+    if (p.status === "published") {
+      if (p.intent === "sale") b.activeSaleCount += 1;
+      else b.activeRentCount += 1;
+    }
+
+    if (p.status === "sold" || p.status === "rented") {
+      b.closedDealsCount += 1;
+      const startMs = new Date(p.published_at || p.created_at).getTime();
+      const endMs = new Date(p.updated_at).getTime();
+      if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs) {
+        const days = Math.max(1, Math.round((endMs - startMs) / (1000 * 60 * 60 * 24)));
+        b.closeDurationsDays.push(days);
+      }
+    }
+  }
+
+  for (const r of input.requirements) {
+    if (r.status === "cancelled") continue;
+    const b = getBucket(r.preferred_city, r.preferred_locality || "General");
+    const maxBudget = Number(r.budget_max || 0);
+    if (r.intent === "sale") {
+      b.buyerReqCount += 1;
+      if (maxBudget > 0) b.buyerBudgets.push(maxBudget);
+    } else {
+      b.tenantReqCount += 1;
+      if (maxBudget > 0) b.tenantBudgets.push(maxBudget);
+    }
+  }
+
+  for (const e of input.enquiries) {
+    if (!e.property_id) continue;
+    const prop = propById.get(e.property_id);
+    if (!prop) continue;
+    getBucket(prop.city, prop.locality).enquiriesCount += 1;
+  }
+
+  for (const sv of input.siteVisits) {
+    if (!sv.property_id) continue;
+    const prop = propById.get(sv.property_id);
+    if (!prop) continue;
+    getBucket(prop.city, prop.locality).siteVisitsCount += 1;
+  }
+
+  for (const l of input.likes) {
+    if (!l.property_id) continue;
+    const prop = propById.get(l.property_id);
+    if (!prop) continue;
+    getBucket(prop.city, prop.locality).likesCount += 1;
+  }
+
+  for (const d of input.deals) {
+    if (d.status !== "settlement_completed" || !d.property_id) continue;
+    const prop = propById.get(d.property_id);
+    if (!prop) continue;
+    const b = getBucket(prop.city, prop.locality);
+    b.closedDealsCount += 1;
+    const startMs = new Date(d.created_at).getTime();
+    const endMs = new Date(d.updated_at).getTime();
+    if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs) {
+      const days = Math.max(1, Math.round((endMs - startMs) / (1000 * 60 * 60 * 24)));
+      b.closeDurationsDays.push(days);
+    }
+  }
+
+  return Array.from(buckets.values()).map((b) => {
+    const totalReqCount = b.buyerReqCount + b.tenantReqCount;
+    const activeTotal = b.activeSaleCount + b.activeRentCount;
+    const demandScore =
+      totalReqCount * 3 +
+      b.enquiriesCount * 2 +
+      b.siteVisitsCount * 3 +
+      b.likesCount;
+
+    return {
+      key: b.key,
+      city: b.city,
+      locality: b.locality,
+      activeSaleCount: b.activeSaleCount,
+      activeRentCount: b.activeRentCount,
+      saleAvgPrice: avg(b.salePrices),
+      saleMinPrice: b.salePrices.length ? Math.min(...b.salePrices) : null,
+      saleMaxPrice: b.salePrices.length ? Math.max(...b.salePrices) : null,
+      saleAvgPerSqFt: avg(b.salePerSqFt),
+      saleAvgPerSqYd: avg(b.salePerSqYd),
+      rentAvgPrice: avg(b.rentPrices),
+      rentMinPrice: b.rentPrices.length ? Math.min(...b.rentPrices) : null,
+      rentMaxPrice: b.rentPrices.length ? Math.max(...b.rentPrices) : null,
+      rentAvgPerSqFt: avg(b.rentPerSqFt),
+      buyerReqCount: b.buyerReqCount,
+      tenantReqCount: b.tenantReqCount,
+      totalReqCount,
+      avgBuyerBudgetMax: avg(b.buyerBudgets),
+      avgTenantBudgetMax: avg(b.tenantBudgets),
+      enquiriesCount: b.enquiriesCount,
+      siteVisitsCount: b.siteVisitsCount,
+      likesCount: b.likesCount,
+      demandScore,
+      supplyGap: totalReqCount - activeTotal,
+      closedDealsCount: b.closedDealsCount,
+      avgDaysToClose: avg(b.closeDurationsDays),
+    };
+  });
+}

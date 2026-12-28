@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   Activity,
+  BarChart3,
   FileCheck2,
   Inbox,
   Lock,
@@ -308,6 +309,12 @@ export default async function AdminPage() {
       desc: "Inspect append-only security, private document access, and brokerage logs.",
       href: "/admin/audit-logs",
       icon: Lock,
+    },
+    {
+      title: "Market Intelligence",
+      desc: "Locality sale/rent rates, high-demand areas, requirements, and closing speed.",
+      href: "/admin/intelligence",
+      icon: BarChart3,
     },
   ];
 

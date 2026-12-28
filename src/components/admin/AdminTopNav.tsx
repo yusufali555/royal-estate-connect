@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
+  BarChart3,
   Bell,
   FileCheck2,
   Inbox,
@@ -349,6 +350,12 @@ export function AdminTopNav() {
       href: "/admin/audit-logs",
       label: "Audit Logs",
       icon: Lock,
+      badge: 0,
+    },
+    {
+      href: "/admin/intelligence",
+      label: "Intelligence",
+      icon: BarChart3,
       badge: 0,
     },
   ];
