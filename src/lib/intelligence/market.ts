@@ -36,6 +36,28 @@ export interface IntelRequirementRow {
   intent: "sale" | "rent";
   budget_max: number;
   status: string;
+  property_category?: string | null;
+  bedrooms?: number | null;
+  min_area_sqft?: number | null;
+}
+
+export interface DemandShareItem {
+  label: string;
+  count: number;
+  percent: number;
+}
+
+export interface BuilderDemandReport {
+  key: string;
+  city: string;
+  locality: string;
+  totalReqs: number;
+  buyerReqs: number;
+  tenantReqs: number;
+  avgRequestedSqFt: number | null;
+  topConfigurations: DemandShareItem[];
+  saleBudgetBrackets: DemandShareItem[];
+  rentBudgetBrackets: DemandShareItem[];
 }
 
 export interface IntelActivityRow {
@@ -439,4 +461,119 @@ export function detectPriceOutliers(
   }
 
   return alerts.sort((a, b) => Math.abs(b.percentDiff) - Math.abs(a.percentDiff));
+}
+
+function formatConfigLabel(req: IntelRequirementRow): string {
+  const cat = (req.property_category || "property").replace(/_/g, " ");
+  const titleCat = cat.replace(/\b\w/g, (c) => c.toUpperCase());
+  if (req.bedrooms && req.bedrooms > 0) {
+    return `${req.bedrooms} BHK (${titleCat})`;
+  }
+  return titleCat;
+}
+
+function saleBracketLabel(budgetMax: number): string {
+  if (budgetMax < 4000000) return "Under ₹40 Lakh";
+  if (budgetMax <= 7500000) return "₹40 Lakh – ₹75 Lakh";
+  if (budgetMax <= 12000000) return "₹75 Lakh – ₹1.2 Cr";
+  return "₹1.2 Cr+";
+}
+
+function rentBracketLabel(budgetMax: number): string {
+  if (budgetMax < 15000) return "Under ₹15k / mo";
+  if (budgetMax <= 30000) return "₹15k – ₹30k / mo";
+  if (budgetMax <= 60000) return "₹30k – ₹60k / mo";
+  return "₹60k+ / mo";
+}
+
+function toShareList(counts: Map<string, number>, total: number): DemandShareItem[] {
+  if (total <= 0) return [];
+  return Array.from(counts.entries())
+    .map(([label, count]) => ({
+      label,
+      count,
+      percent: Math.round((count / total) * 100),
+    }))
+    .sort((a, b) => b.count - a.count);
+}
+
+/**
+ * Aggregates buyer & tenant requirements into Admin-only Builder Demand Reports
+ * by locality (unit sizes, BHK mix, budget brackets, and average requested area).
+ */
+export function buildBuilderDemandReports(
+  requirements: IntelRequirementRow[]
+): BuilderDemandReport[] {
+  const active = requirements.filter((r) => r.status !== "cancelled");
+  if (active.length === 0) return [];
+
+  const grouped = new Map<string, { city: string; locality: string; rows: IntelRequirementRow[] }>();
+  for (const r of active) {
+    const norm = normalizePlace(r.preferred_city, r.preferred_locality || "General");
+    const entry = grouped.get(norm.key) ?? {
+      city: norm.city,
+      locality: norm.locality,
+      rows: [],
+    };
+    entry.rows.push(r);
+    grouped.set(norm.key, entry);
+  }
+
+  const buildOne = (
+    key: string,
+    city: string,
+    locality: string,
+    rows: IntelRequirementRow[]
+  ): BuilderDemandReport => {
+    const configCounts = new Map<string, number>();
+    const saleBrackets = new Map<string, number>();
+    const rentBrackets = new Map<string, number>();
+    const areas: number[] = [];
+    let buyerReqs = 0;
+    let tenantReqs = 0;
+
+    for (const r of rows) {
+      const cfg = formatConfigLabel(r);
+      configCounts.set(cfg, (configCounts.get(cfg) ?? 0) + 1);
+
+      if (r.min_area_sqft && r.min_area_sqft > 0) {
+        areas.push(Number(r.min_area_sqft));
+      }
+
+      const maxB = Number(r.budget_max || 0);
+      if (r.intent === "sale") {
+        buyerReqs += 1;
+        if (maxB > 0) {
+          const bLabel = saleBracketLabel(maxB);
+          saleBrackets.set(bLabel, (saleBrackets.get(bLabel) ?? 0) + 1);
+        }
+      } else {
+        tenantReqs += 1;
+        if (maxB > 0) {
+          const bLabel = rentBracketLabel(maxB);
+          rentBrackets.set(bLabel, (rentBrackets.get(bLabel) ?? 0) + 1);
+        }
+      }
+    }
+
+    return {
+      key,
+      city,
+      locality,
+      totalReqs: rows.length,
+      buyerReqs,
+      tenantReqs,
+      avgRequestedSqFt: avg(areas),
+      topConfigurations: toShareList(configCounts, rows.length),
+      saleBudgetBrackets: toShareList(saleBrackets, buyerReqs),
+      rentBudgetBrackets: toShareList(rentBrackets, tenantReqs),
+    };
+  };
+
+  const perLocality = Array.from(grouped.entries())
+    .map(([key, val]) => buildOne(key, val.city, val.locality, val.rows))
+    .sort((a, b) => b.totalReqs - a.totalReqs);
+
+  const overall = buildOne("all", "All Cities", "All Localities", active);
+  return [overall, ...perLocality];
 }

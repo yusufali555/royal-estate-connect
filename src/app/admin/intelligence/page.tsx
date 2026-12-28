@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUserContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import {
+  buildBuilderDemandReports,
   buildLocalityIntelligence,
   detectPriceOutliers,
   type IntelPropertyRow,
@@ -48,11 +49,15 @@ export default async function AdminIntelligencePage() {
           .limit(500),
         supabase
           .from("buyer_requirements")
-          .select("preferred_city, preferred_locality, budget_max, status")
+          .select(
+            "preferred_city, preferred_locality, budget_max, status, property_category, bedrooms, min_area_sqft"
+          )
           .limit(500),
         supabase
           .from("tenant_requirements")
-          .select("preferred_city, preferred_locality, budget_max, status")
+          .select(
+            "preferred_city, preferred_locality, budget_max, status, property_category, bedrooms, min_area_sqft"
+          )
           .limit(500),
         supabase.from("enquiries").select("property_id").limit(1000),
         supabase.from("site_visits").select("property_id").limit(1000),
@@ -86,6 +91,9 @@ export default async function AdminIntelligencePage() {
       intent: "sale" as const,
       budget_max: Number(r.budget_max || 0),
       status: r.status,
+      property_category: r.property_category,
+      bedrooms: r.bedrooms,
+      min_area_sqft: r.min_area_sqft,
     })),
     ...(tenantReqRes.data ?? []).map((r) => ({
       preferred_city: r.preferred_city,
@@ -93,6 +101,9 @@ export default async function AdminIntelligencePage() {
       intent: "rent" as const,
       budget_max: Number(r.budget_max || 0),
       status: r.status,
+      property_category: r.property_category,
+      bedrooms: r.bedrooms,
+      min_area_sqft: r.min_area_sqft,
     })),
   ];
 
@@ -108,6 +119,7 @@ export default async function AdminIntelligencePage() {
   });
 
   const priceOutliers = detectPriceOutliers(propertyRows);
+  const builderReports = buildBuilderDemandReports(requirements);
 
   const initialNotes: FieldRateNote[] = (notesRes.data ?? []).map((row) => {
     const meta = (row.metadata ?? {}) as Record<string, string>;
@@ -146,6 +158,7 @@ export default async function AdminIntelligencePage() {
       <AdminIntelligenceClient
         localities={localities}
         priceOutliers={priceOutliers}
+        builderReports={builderReports}
         initialNotes={initialNotes}
       />
     </div>

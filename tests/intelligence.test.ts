@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildBuilderDemandReports,
   buildLocalityIntelligence,
   detectPriceOutliers,
 } from "../src/lib/intelligence/market.ts";
@@ -207,5 +208,48 @@ describe("Market Intelligence Aggregation Engine", () => {
     assert.equal(bopal.saleAvgPrice, 6500000);
     // (70L - 50L) / 50L = +40%
     assert.equal(bopal.saleTrendPct, 40);
+  });
+
+  it("builds Admin-only Builder Demand Reports with unit mix & budget brackets", () => {
+    const reports = buildBuilderDemandReports([
+      {
+        preferred_city: "Ahmedabad",
+        preferred_locality: "Juhapura",
+        intent: "sale",
+        budget_max: 6500000,
+        status: "submitted",
+        property_category: "residential_apartment",
+        bedrooms: 3,
+        min_area_sqft: 1450,
+      },
+      {
+        preferred_city: "Ahmedabad",
+        preferred_locality: "Juhapura",
+        intent: "sale",
+        budget_max: 6800000,
+        status: "submitted",
+        property_category: "residential_apartment",
+        bedrooms: 3,
+        min_area_sqft: 1550,
+      },
+      {
+        preferred_city: "Ahmedabad",
+        preferred_locality: "Juhapura",
+        intent: "rent",
+        budget_max: 24000,
+        status: "submitted",
+        property_category: "residential_apartment",
+        bedrooms: 2,
+        min_area_sqft: 1100,
+      },
+    ]);
+
+    const juhapura = reports.find((r) => r.locality === "Juhapura");
+    assert.ok(juhapura);
+    assert.equal(juhapura.totalReqs, 3);
+    assert.equal(juhapura.avgRequestedSqFt, 1367);
+    assert.equal(juhapura.topConfigurations[0]?.label, "3 BHK (Residential Apartment)");
+    assert.equal(juhapura.topConfigurations[0]?.percent, 67);
+    assert.equal(juhapura.saleBudgetBrackets[0]?.label, "₹40 Lakh – ₹75 Lakh");
   });
 });
