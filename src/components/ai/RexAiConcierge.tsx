@@ -437,352 +437,371 @@ export function RexAiConcierge() {
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Open REX AI Assistant"
-          className="fixed bottom-16 right-4 z-40 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#0F172A] px-4 py-2.5 text-xs font-semibold text-white shadow-lg ring-1 ring-[#9A7B4F]/40 transition hover:bg-slate-800 lg:bottom-5"
+          className="group fixed bottom-16 right-4 z-40 flex cursor-pointer flex-col items-center lg:bottom-6 lg:right-6"
         >
-          <Sparkles className="h-4 w-4 text-[#E5C99B]" />
-          <span>REX AI</span>
+          <span className="relative flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-[#0B1120] via-[#132038] to-[#0B1120] text-[#2DD4BF] shadow-[0_8px_24px_rgba(45,212,191,0.32)] ring-2 ring-[#2DD4BF]/70 transition duration-200 group-hover:scale-105 group-hover:ring-[#E5C99B]">
+            <Sparkles className="h-5 w-5 text-[#2DD4BF] drop-shadow-[0_0_8px_rgba(45,212,191,0.8)]" />
+          </span>
+          <span className="-mt-2 rounded-full border border-[#E5C99B]/60 bg-[#0B1120] px-2 py-0.5 text-[9px] font-bold tracking-wider text-[#E5C99B] shadow-md">
+            REX AI
+          </span>
         </button>
       )}
 
       {open && (
-        <div
-          role="dialog"
-          aria-label="REX AI"
-          className="fixed bottom-16 right-3 left-3 z-50 mx-auto flex max-h-[78vh] max-w-sm flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:left-auto sm:right-4 lg:bottom-5"
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between bg-[#0F172A] px-4 py-3 text-white">
-            <div className="flex items-center gap-2">
-              <Bot className="h-4 w-4 text-[#E5C99B]" />
-              <div>
-                <p className="text-xs font-bold">REX AI</p>
-                <p className="text-[10px] text-slate-300">
-                  Voice &amp; Chat &bull; Privacy Protected
-                </p>
-              </div>
+        <>
+          <div
+            onClick={() => {
+              stopSpeaking();
+              setOpen(false);
+            }}
+            aria-hidden="true"
+            className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-[1px]"
+          />
+          <div
+            role="dialog"
+            aria-label="REX AI"
+            className="fixed inset-x-0 bottom-0 z-50 flex h-[56vh] min-h-[380px] max-h-[75vh] flex-col overflow-hidden rounded-t-3xl border-t border-[#2DD4BF]/35 bg-[#0B1120] text-slate-100 shadow-[0_-12px_40px_rgba(0,0,0,0.45)] sm:inset-x-auto sm:right-5 sm:bottom-5 sm:h-[60vh] sm:w-[420px] sm:rounded-2xl sm:border sm:border-[#2DD4BF]/35"
+          >
+            {/* Mobile Drag Handle */}
+            <div className="bg-[#070B14] pt-2 sm:hidden">
+              <div className="mx-auto h-1 w-10 rounded-full bg-slate-700" />
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                stopSpeaking();
-                setOpen(false);
-              }}
-              aria-label="Close REX AI"
-              className="rounded-lg p-1 text-slate-300 hover:bg-white/10 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
 
-          {/* Messages */}
-          <div className="flex-1 space-y-3 overflow-y-auto bg-[#FAF9F6] p-3.5">
-            {displayedMessages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`space-y-2 ${
-                  msg.role === "user" ? "text-right" : "text-left"
-                }`}
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-slate-800/80 bg-[#070B14] px-4 py-3 text-white">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#132038] ring-1 ring-[#2DD4BF]/50">
+                  <Bot className="h-4 w-4 text-[#2DD4BF]" />
+                </span>
+                <div>
+                  <p className="text-xs font-bold tracking-wide text-white">REX AI</p>
+                  <p className="text-[10px] text-[#2DD4BF]/90">
+                    Voice &amp; Chat &bull; Privacy Protected
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  stopSpeaking();
+                  setOpen(false);
+                }}
+                aria-label="Close REX AI"
+                className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
               >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Messages */}
+            <div className="flex-1 space-y-3 overflow-y-auto bg-[#0B1120] p-3.5">
+              {displayedMessages.map((msg) => (
                 <div
-                  className={`inline-block max-w-[88%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
-                    msg.role === "user"
-                      ? "bg-[#0F172A] text-white"
-                      : "border border-slate-200 bg-white text-slate-800 shadow-2xs"
+                  key={msg.id}
+                  className={`space-y-2 ${
+                    msg.role === "user" ? "text-right" : "text-left"
                   }`}
                 >
-                  {msg.text}
-                </div>
+                  <div
+                    className={`inline-block max-w-[88%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
+                      msg.role === "user"
+                        ? "bg-gradient-to-r from-[#C59B5F] to-[#E5C99B] font-medium text-[#0B1120]"
+                        : "border border-[#2DD4BF]/20 bg-[#162033] text-slate-100 shadow-sm"
+                    }`}
+                  >
+                    {msg.text}
+                  </div>
 
-                {msg.role === "assistant" && (
-                  <div>
+                  {msg.role === "assistant" && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => toggleSpeakMessage(msg)}
+                        aria-label={speakingId === msg.id ? "Stop audio" : "Listen to REX AI"}
+                        className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-medium transition ${
+                          speakingId === msg.id
+                            ? "border-[#E5C99B] bg-[#E5C99B]/15 text-[#E5C99B]"
+                            : "border-[#2DD4BF]/30 bg-[#111A2E] text-[#2DD4BF] hover:border-[#2DD4BF]/60 hover:bg-[#182542]"
+                        }`}
+                      >
+                        {speakingId === msg.id ? (
+                          <>
+                            <Square className="h-2.5 w-2.5 fill-current" />
+                            <span>
+                              {lang === "hi"
+                                ? "रोकें"
+                                : lang === "gu"
+                                  ? "રોકો"
+                                  : "Stop"}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <Volume2 className="h-3 w-3" />
+                            <span>
+                              {lang === "hi"
+                                ? "सुनें"
+                                : lang === "gu"
+                                  ? "સાંભળો"
+                                  : lang === "hinglish"
+                                    ? "Sunein"
+                                    : "Listen"}
+                            </span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+
+                  {msg.suggestedAction === "list_property" && (
+                    <div>
+                      <Link
+                        href="/register?role=owner"
+                        onClick={() => setOpen(false)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#E5C99B] px-3 py-1.5 text-[11px] font-semibold text-[#0B1120] hover:bg-[#d7b682]"
+                      >
+                        List Property Free <ExternalLink className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  )}
+
+                  {msg.suggestedAction === "join_broker" && (
+                    <div>
+                      <Link
+                        href="/register?role=broker"
+                        onClick={() => setOpen(false)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#E5C99B] px-3 py-1.5 text-[11px] font-semibold text-[#0B1120] hover:bg-[#d7b682]"
+                      >
+                        Join as Referrer / Broker <ExternalLink className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  )}
+
+                  {msg.matches && msg.matches.length > 0 && (
+                    <div className="space-y-1.5 pt-1 text-left">
+                      {msg.matches.map((m) => (
+                        <div
+                          key={m.id}
+                          className="rounded-xl border border-[#2DD4BF]/25 bg-[#131D31] p-2.5 text-xs shadow-sm"
+                        >
+                          <p className="font-mono text-[10px] font-semibold text-[#E5C99B]">
+                            {m.public_listing_id}
+                          </p>
+                          <p className="font-semibold text-white">{m.title}</p>
+                          <p className="text-[11px] text-slate-300">
+                            {m.locality}, {m.city} &bull;{" "}
+                            <strong className="text-[#2DD4BF]">
+                              {formatPrice(m.asking_price)}
+                              {m.intent === "rent" ? "/mo" : ""}
+                            </strong>
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            <Link
+                              href={`/properties/${m.id}`}
+                              onClick={() => setOpen(false)}
+                              className="rounded-md border border-slate-600 bg-[#0B1120] px-2.5 py-1 text-[10px] font-semibold text-slate-200 hover:border-slate-400"
+                            >
+                              View
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedPropertyId(m.id);
+                                setShowLeadForm(true);
+                              }}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-emerald-500"
+                            >
+                              <CalendarClock className="h-3 w-3" />
+                              Book Visit
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+
+              {loading && (
+                <p className="text-[11px] italic text-[#2DD4BF]">Thinking...</p>
+              )}
+
+              {showMicHelp && (
+                <div className="space-y-2 rounded-xl border border-amber-400/40 bg-amber-950/40 p-3 text-xs text-amber-100">
+                  <p className="font-semibold text-[#E5C99B]">
+                    {lang === "hi"
+                      ? "माइक अनुमति कैसे चालू करें:"
+                      : lang === "gu"
+                        ? "માઇક પરવાનગી કેવી રીતે ચાલુ કરવી:"
+                        : lang === "hinglish"
+                          ? "Mic Permission Kaise On Karein:"
+                          : "How to Enable Microphone:"}
+                  </p>
+                  <p className="text-[11px] leading-relaxed text-amber-100/90">
+                    {micPlatform === "ios"
+                      ? lang === "hi"
+                        ? "ऊपर Address Bar में aA या 🔒 पर टैप करें → Website Settings → Microphone → Allow चुनें।"
+                        : lang === "gu"
+                          ? "ઉપર Address Bar માં aA અથવા 🔒 પર ટૅપ કરો → Website Settings → Microphone → Allow પસંદ કરો."
+                          : lang === "hinglish"
+                            ? "Upar Address Bar mein aA ya 🔒 par tap karein → Website Settings → Microphone → Allow select karein."
+                            : "Tap aA or 🔒 in the top address bar → Website Settings → Microphone → Allow."
+                      : micPlatform === "android"
+                        ? lang === "hi"
+                          ? "ऊपर URL के पास 🔒 / Tune आइकन दबाएं → Permissions → Microphone → Allow करें (या Phone Settings → Apps → Permissions)।"
+                          : lang === "gu"
+                            ? "ઉપર URL પાસે 🔒 / Tune આઇકન દબાવો → Permissions → Microphone → Allow કરો."
+                            : lang === "hinglish"
+                              ? "Upar URL ke paas 🔒 / Tune icon dabayein → Permissions → Microphone → Allow karein (ya Phone Settings → Apps → Permissions)."
+                              : "Tap the 🔒 / tune icon next to the URL → Permissions → Microphone → Allow (or Phone Settings → Apps → Permissions)."
+                        : lang === "hi"
+                          ? "ऊपर Address Bar में 🔒 / Tune आइकन पर क्लिक करें → Microphone चालू करें → पेज रीलोड करें।"
+                          : lang === "gu"
+                            ? "ઉપર Address Bar માં 🔒 / Tune આઇકન પર ક્લિક કરો → Microphone ચાલુ કરો → પેજ રીલોડ કરો."
+                            : lang === "hinglish"
+                              ? "Upar Address Bar mein 🔒 / Tune icon par click karein → Microphone ON karein → Page reload karein."
+                              : "Click the 🔒 / tune icon in the top address bar → Turn Microphone ON → Reload."}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
                     <button
                       type="button"
-                      onClick={() => toggleSpeakMessage(msg)}
-                      aria-label={speakingId === msg.id ? "Stop audio" : "Listen to REX AI"}
-                      className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-medium transition ${
-                        speakingId === msg.id
-                          ? "border-[#9A7B4F] bg-[#9A7B4F]/10 text-[#7A5E35]"
-                          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
-                      }`}
+                      onClick={() => void startVoiceInput()}
+                      className="cursor-pointer rounded-lg bg-[#E5C99B] px-2.5 py-1 text-[11px] font-semibold text-[#0B1120] hover:bg-[#d7b682]"
                     >
-                      {speakingId === msg.id ? (
-                        <>
-                          <Square className="h-2.5 w-2.5 fill-current" />
-                          <span>
-                            {lang === "hi"
-                              ? "रोकें"
-                              : lang === "gu"
-                                ? "રોકો"
-                                : "Stop"}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <Volume2 className="h-3 w-3" />
-                          <span>
-                            {lang === "hi"
-                              ? "सुनें"
-                              : lang === "gu"
-                                ? "સાંભળો"
-                                : lang === "hinglish"
-                                  ? "Sunein"
-                                  : "Listen"}
-                          </span>
-                        </>
-                      )}
+                      {lang === "hi"
+                        ? "फिर से माइक आज़माएं"
+                        : lang === "gu"
+                          ? "ફરીથી માઇક અજમાવો"
+                          : "Try Mic Again"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowMicHelp(false)}
+                      className="cursor-pointer rounded-lg border border-slate-600 bg-[#0B1120] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-800"
+                    >
+                      {lang === "hi"
+                        ? "बंद करें"
+                        : lang === "gu"
+                          ? "બંધ કરો"
+                          : "Dismiss"}
                     </button>
                   </div>
-                )}
-
-                {msg.suggestedAction === "list_property" && (
-                  <div>
-                    <Link
-                      href="/register?role=owner"
-                      onClick={() => setOpen(false)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#0F172A] px-3 py-1.5 text-[11px] font-semibold text-white"
-                    >
-                      List Property Free <ExternalLink className="h-3 w-3" />
-                    </Link>
-                  </div>
-                )}
-
-                {msg.suggestedAction === "join_broker" && (
-                  <div>
-                    <Link
-                      href="/register?role=broker"
-                      onClick={() => setOpen(false)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#0F172A] px-3 py-1.5 text-[11px] font-semibold text-white"
-                    >
-                      Join as Referrer / Broker <ExternalLink className="h-3 w-3" />
-                    </Link>
-                  </div>
-                )}
-
-                {msg.matches && msg.matches.length > 0 && (
-                  <div className="space-y-1.5 pt-1 text-left">
-                    {msg.matches.map((m) => (
-                      <div
-                        key={m.id}
-                        className="rounded-xl border border-slate-200 bg-white p-2.5 text-xs shadow-2xs"
-                      >
-                        <p className="font-mono text-[10px] font-semibold text-[#9A7B4F]">
-                          {m.public_listing_id}
-                        </p>
-                        <p className="font-semibold text-slate-900">{m.title}</p>
-                        <p className="text-[11px] text-slate-500">
-                          {m.locality}, {m.city} &bull;{" "}
-                          <strong className="text-slate-900">
-                            {formatPrice(m.asking_price)}
-                            {m.intent === "rent" ? "/mo" : ""}
-                          </strong>
-                        </p>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          <Link
-                            href={`/properties/${m.id}`}
-                            onClick={() => setOpen(false)}
-                            className="rounded-md border border-slate-300 px-2 py-1 text-[10px] font-semibold text-slate-800 hover:bg-slate-50"
-                          >
-                            View
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedPropertyId(m.id);
-                              setShowLeadForm(true);
-                            }}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-emerald-700"
-                          >
-                            <CalendarClock className="h-3 w-3" />
-                            Book Visit
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-
-            {loading && (
-              <p className="text-[11px] italic text-slate-500">Thinking...</p>
-            )}
-
-            {showMicHelp && (
-              <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/90 p-3 text-xs text-slate-800">
-                <p className="font-semibold text-amber-950">
-                  {lang === "hi"
-                    ? "माइक अनुमति कैसे चालू करें:"
-                    : lang === "gu"
-                      ? "માઇક પરવાનગી કેવી રીતે ચાલુ કરવી:"
-                      : lang === "hinglish"
-                        ? "Mic Permission Kaise On Karein:"
-                        : "How to Enable Microphone:"}
-                </p>
-                <p className="text-[11px] leading-relaxed text-slate-700">
-                  {micPlatform === "ios"
-                    ? lang === "hi"
-                      ? "ऊपर Address Bar में aA या 🔒 पर टैप करें → Website Settings → Microphone → Allow चुनें।"
-                      : lang === "gu"
-                        ? "ઉપર Address Bar માં aA અથવા 🔒 પર ટૅપ કરો → Website Settings → Microphone → Allow પસંદ કરો."
-                        : lang === "hinglish"
-                          ? "Upar Address Bar mein aA ya 🔒 par tap karein → Website Settings → Microphone → Allow select karein."
-                          : "Tap aA or 🔒 in the top address bar → Website Settings → Microphone → Allow."
-                    : micPlatform === "android"
-                      ? lang === "hi"
-                        ? "ऊपर URL के पास 🔒 / Tune आइकन दबाएं → Permissions → Microphone → Allow करें (या Phone Settings → Apps → Permissions)।"
-                        : lang === "gu"
-                          ? "ઉપર URL પાસે 🔒 / Tune આઇકન દબાવો → Permissions → Microphone → Allow કરો."
-                          : lang === "hinglish"
-                            ? "Upar URL ke paas 🔒 / Tune icon dabayein → Permissions → Microphone → Allow karein (ya Phone Settings → Apps → Permissions)."
-                            : "Tap the 🔒 / tune icon next to the URL → Permissions → Microphone → Allow (or Phone Settings → Apps → Permissions)."
-                      : lang === "hi"
-                        ? "ऊपर Address Bar में 🔒 / Tune आइकन पर क्लिक करें → Microphone चालू करें → पेज रीलोड करें।"
-                        : lang === "gu"
-                          ? "ઉપર Address Bar માં 🔒 / Tune આઇકન પર ક્લિક કરો → Microphone ચાલુ કરો → પેજ રીલોડ કરો."
-                          : lang === "hinglish"
-                            ? "Upar Address Bar mein 🔒 / Tune icon par click karein → Microphone ON karein → Page reload karein."
-                            : "Click the 🔒 / tune icon in the top address bar → Turn Microphone ON → Reload."}
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => void startVoiceInput()}
-                    className="cursor-pointer rounded-lg bg-[#0F172A] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
-                  >
-                    {lang === "hi"
-                      ? "फिर से माइक आज़माएं"
-                      : lang === "gu"
-                        ? "ફરીથી માઇક અજમાવો"
-                        : lang === "hinglish"
-                          ? "Try Mic Again"
-                          : "Try Mic Again"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowMicHelp(false)}
-                    className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    {lang === "hi"
-                      ? "बंद करें"
-                      : lang === "gu"
-                        ? "બંધ કરો"
-                        : "Dismiss"}
-                  </button>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Quick starter chips */}
-            {messages.length === 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {starterChips.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => void sendQuery(chip)}
-                    className="cursor-pointer rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-[#9A7B4F]"
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
-            )}
+              {/* Quick starter chips */}
+              {messages.length === 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {starterChips.map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => void sendQuery(chip)}
+                      className="cursor-pointer rounded-full border border-[#2DD4BF]/25 bg-[#131D31] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-[#E5C99B] hover:text-[#E5C99B]"
+                    >
+                      {chip}
+                    </button>
+                  ))}
+                </div>
+              )}
 
-            {/* Lead / Site Visit Capture Form */}
-            {showLeadForm && !leadSavedCode && (
-              <form
-                onSubmit={handleSaveLead}
-                className="space-y-2 rounded-xl border border-emerald-200 bg-white p-3 text-xs"
-              >
-                <p className="font-semibold text-slate-900">
-                  Save Requirement / Book Visit
-                </p>
-                <input
-                  type="text"
-                  required
-                  value={leadName}
-                  onChange={(e) => setLeadName(e.target.value)}
-                  placeholder="Your Name"
-                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-emerald-600 focus:outline-none"
-                />
-                <input
-                  type="tel"
-                  required
-                  value={leadPhone}
-                  onChange={(e) => setLeadPhone(e.target.value)}
-                  placeholder="Mobile Number"
-                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-emerald-600 focus:outline-none"
-                />
-                <input
-                  type="text"
-                  value={visitTime}
-                  onChange={(e) => setVisitTime(e.target.value)}
-                  placeholder="Preferred Visit Time (optional)"
-                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-emerald-600 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={savingLead}
-                  className="inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+              {/* Lead / Site Visit Capture Form */}
+              {showLeadForm && !leadSavedCode && (
+                <form
+                  onSubmit={handleSaveLead}
+                  className="space-y-2 rounded-xl border border-emerald-500/35 bg-[#131D31] p-3 text-xs"
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  {savingLead ? "Saving..." : "Submit to REX Team"}
-                </button>
-              </form>
-            )}
-          </div>
+                  <p className="font-semibold text-white">
+                    Save Requirement / Book Visit
+                  </p>
+                  <input
+                    type="text"
+                    required
+                    value={leadName}
+                    onChange={(e) => setLeadName(e.target.value)}
+                    placeholder="Your Name"
+                    className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#2DD4BF] focus:outline-none"
+                  />
+                  <input
+                    type="tel"
+                    required
+                    value={leadPhone}
+                    onChange={(e) => setLeadPhone(e.target.value)}
+                    placeholder="Mobile Number"
+                    className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#2DD4BF] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={visitTime}
+                    onChange={(e) => setVisitTime(e.target.value)}
+                    placeholder="Preferred Visit Time (optional)"
+                    className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#2DD4BF] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingLead}
+                    className="inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {savingLead ? "Saving..." : "Submit to REX Team"}
+                  </button>
+                </form>
+              )}
+            </div>
 
-          {/* Input Bar with Voice Mic */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void sendQuery();
-            }}
-            className="flex items-center gap-1.5 border-t border-slate-200 bg-white p-2.5"
-          >
-            <button
-              type="button"
-              onClick={startVoiceInput}
-              aria-label={
-                listening
-                  ? "Stop listening"
-                  : "Speak in English, Hinglish, Hindi, or Gujarati"
-              }
-              className={`inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition ${
-                listening
-                  ? "border-rose-500 bg-rose-50 text-rose-600"
-                  : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-              }`}
+            {/* Input Bar with Voice Mic */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void sendQuery();
+              }}
+              className="flex items-center gap-1.5 border-t border-slate-800 bg-[#070B14] p-2.5"
             >
-              {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-            </button>
-            <input
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={
-                listening
-                  ? "Listening..."
-                  : lang === "hi"
-                    ? "लिखें या माइक दबाएं..."
-                    : lang === "gu"
-                      ? "લખો અથવા માઇક દબાવો..."
-                      : lang === "hinglish"
-                        ? "Likhein ya Mic dabayein..."
-                        : "Ask or tap Mic..."
-              }
-              className="h-9 flex-1 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 focus:border-[#9A7B4F] focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={loading || !input.trim()}
-              aria-label="Send message"
-              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[#0F172A] text-white hover:bg-slate-800 disabled:opacity-50"
-            >
-              <Send className="h-3.5 w-3.5" />
-            </button>
-          </form>
-        </div>
+              <button
+                type="button"
+                onClick={startVoiceInput}
+                aria-label={
+                  listening
+                    ? "Stop listening"
+                    : "Speak in English, Hinglish, Hindi, or Gujarati"
+                }
+                className={`inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition ${
+                  listening
+                    ? "border-rose-500 bg-rose-500/20 text-rose-400"
+                    : "border-[#2DD4BF]/45 bg-[#131D31] text-[#2DD4BF] hover:border-[#2DD4BF] hover:bg-[#192742]"
+                }`}
+              >
+                {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </button>
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder={
+                  listening
+                    ? "Listening..."
+                    : lang === "hi"
+                      ? "लिखें या माइक दबाएं..."
+                      : lang === "gu"
+                        ? "લખો અથવા માઇક દબાવો..."
+                        : lang === "hinglish"
+                          ? "Likhein ya Mic dabayein..."
+                          : "Ask or tap Mic..."
+                }
+                className="h-9 flex-1 rounded-lg border border-slate-700 bg-[#131D31] px-2.5 text-xs text-white placeholder:text-slate-400 focus:border-[#2DD4BF] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={loading || !input.trim()}
+                aria-label="Send message"
+                className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[#E5C99B] text-[#0B1120] hover:bg-[#d7b682] disabled:opacity-50"
+              >
+                <Send className="h-3.5 w-3.5" />
+              </button>
+            </form>
+          </div>
+        </>
       )}
     </>
   );
