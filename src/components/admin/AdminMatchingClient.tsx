@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Heart, Sparkles } from "lucide-react";
+import { Heart, MessageCircle, Sparkles } from "lucide-react";
 import { formatPrice } from "@/lib/format/currency";
 import type { MatchResult } from "@/lib/matching/scoreEngine";
 import { Badge } from "@/components/ui/Badge";
@@ -120,14 +120,35 @@ export function AdminMatchingClient({
                   </p>
                 </div>
 
-                <Button
-                  size="sm"
-                  isLoading={busyId === req.id}
-                  leftIcon={<Sparkles className="h-3.5 w-3.5" />}
-                  onClick={() => runMatch(req)}
-                >
-                  Save / Refresh Matches
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(
+                      [
+                        `🔥 *New Verified ${req.type === "tenant" ? "Tenant" : "Buyer"} Requirement (${req.requirement_code})*`,
+                        `📍 Location: ${req.preferred_locality ? `${req.preferred_locality}, ${req.preferred_city}` : req.preferred_city}`,
+                        `🏠 Type: ${req.bedrooms ? `${req.bedrooms} BHK ` : ""}${req.property_category.replace(/_/g, " ")}`,
+                        `💰 Max Budget: ${formatPrice(Number(req.budget_max))}${req.type === "tenant" ? "/mo" : ""}`,
+                        "",
+                        "Have a matching property? Submit on REX:",
+                        "https://royalestateconnect.vercel.app/dashboard/properties/submit",
+                      ].join("\n")
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    Broadcast to Brokers
+                  </a>
+                  <Button
+                    size="sm"
+                    isLoading={busyId === req.id}
+                    leftIcon={<Sparkles className="h-3.5 w-3.5" />}
+                    onClick={() => runMatch(req)}
+                  >
+                    Save / Refresh Matches
+                  </Button>
+                </div>
               </div>
 
               {/* FIRST: Customer Liked / Shortlisted Properties */}

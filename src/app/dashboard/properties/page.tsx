@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 import { getCurrentUserContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import {
   MyPropertiesClient,
   type MySubmissionItem,
@@ -36,6 +37,45 @@ export default async function MyPropertiesPage() {
         .order("created_at", { ascending: false })
     : { data: [] };
 
+  const propIds = (submissions ?? [])
+    .map((sub) => {
+      const p = Array.isArray(sub.properties) ? sub.properties[0] : sub.properties;
+      return p?.id;
+    })
+    .filter((id): id is string => Boolean(id));
+
+  const statsClient = createAdminClient() ?? supabase;
+  const [savesRes, enquiriesRes, visitsRes] =
+    statsClient && propIds.length > 0
+      ? await Promise.all([
+          statsClient
+            .from("saved_properties")
+            .select("property_id")
+            .in("property_id", propIds),
+          statsClient
+            .from("enquiries")
+            .select("property_id")
+            .in("property_id", propIds),
+          statsClient
+            .from("site_visits")
+            .select("property_id")
+            .in("property_id", propIds),
+        ])
+      : [{ data: [] }, { data: [] }, { data: [] }];
+
+  const countByProp = (rows: { property_id: string | null }[] | null | undefined) => {
+    const map = new Map<string, number>();
+    for (const r of rows ?? []) {
+      if (!r.property_id) continue;
+      map.set(r.property_id, (map.get(r.property_id) ?? 0) + 1);
+    }
+    return map;
+  };
+
+  const savesByProp = countByProp(savesRes.data);
+  const enquiriesByProp = countByProp(enquiriesRes.data);
+  const visitsByProp = countByProp(visitsRes.data);
+
   const items: MySubmissionItem[] = (submissions ?? []).map((sub) => {
     const prop = Array.isArray(sub.properties) ? sub.properties[0] : sub.properties;
     return {
@@ -53,6 +93,9 @@ export default async function MyPropertiesPage() {
             asking_price: Number(prop.asking_price),
             intent: prop.intent as "sale" | "rent",
             status: prop.status,
+            savesCount: savesByProp.get(prop.id) ?? 0,
+            enquiriesCount: enquiriesByProp.get(prop.id) ?? 0,
+            visitsCount: visitsByProp.get(prop.id) ?? 0,
           }
         : null,
     };

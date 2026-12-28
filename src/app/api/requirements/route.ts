@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { PUBLIC_PROPERTY_SELECT } from "@/lib/privacy/sanitize";
 import {
   calculatePropertyMatchScore,
@@ -111,6 +112,38 @@ export async function POST(request: Request) {
       auto_matches_found: matches.length,
     },
   });
+
+  // Notify approved brokers in-app so they can submit matching properties without scrolling
+  const adminClient = createAdminClient();
+  if (adminClient) {
+    try {
+      const { data: brokerRoles } = await adminClient
+        .from("user_roles")
+        .select("user_id")
+        .eq("role", "broker")
+        .eq("status", "approved")
+        .neq("user_id", user.id)
+        .limit(25);
+
+      const brokerIds = (brokerRoles ?? []).map((r) => r.user_id).filter(Boolean);
+      if (brokerIds.length > 0) {
+        const area = body.preferredLocality?.trim()
+          ? `${body.preferredLocality.trim()}, ${body.preferredCity.trim()}`
+          : body.preferredCity.trim();
+        await adminClient.from("notifications").insert(
+          brokerIds.map((uid) => ({
+            user_id: uid,
+            event_type: "new_requirement",
+            title: `New ${body.requirementType === "tenant" ? "Tenant" : "Buyer"} Requirement (${data.requirement_code})`,
+            message: `Looking in ${area} • Max budget ₹${Number(body.budgetMax).toLocaleString("en-IN")}. Have a matching property? Submit it now.`,
+            action_url: "/dashboard/properties/submit",
+          }))
+        );
+      }
+    } catch {
+      // Non-blocking: requirement submission still succeeds
+    }
+  }
 
   return NextResponse.json({
     id: data.id,

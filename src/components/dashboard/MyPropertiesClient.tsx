@@ -3,7 +3,16 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Building2, CheckCircle2, PauseCircle, Pencil, PlayCircle } from "lucide-react";
+import {
+  Building2,
+  CalendarClock,
+  CheckCircle2,
+  Heart,
+  Inbox,
+  PauseCircle,
+  Pencil,
+  PlayCircle,
+} from "lucide-react";
 import { formatPrice } from "@/lib/format/currency";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -24,6 +33,9 @@ export interface MySubmissionItem {
     asking_price: number;
     intent: "sale" | "rent";
     status: string;
+    savesCount: number;
+    enquiriesCount: number;
+    visitsCount: number;
   } | null;
 }
 
@@ -122,6 +134,20 @@ export function MyPropertiesClient({ items }: { items: MySubmissionItem[] }) {
                       {formatPrice(Number(prop.asking_price))}
                     </strong>
                   </p>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-800">
+                      <Heart className="h-3 w-3 text-rose-600" />
+                      {prop.savesCount} Save{prop.savesCount === 1 ? "" : "s"}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                      <Inbox className="h-3 w-3 text-[#9A7B4F]" />
+                      {prop.enquiriesCount} Enquir{prop.enquiriesCount === 1 ? "y" : "ies"}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                      <CalendarClock className="h-3 w-3 text-emerald-700" />
+                      {prop.visitsCount} Site Visit{prop.visitsCount === 1 ? "" : "s"}
+                    </span>
+                  </div>
                   {sub.admin_notes && (
                     <p className="mt-1 rounded-md bg-amber-50 px-2.5 py-1 text-xs text-amber-800">
                       Note: {sub.admin_notes}
