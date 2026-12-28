@@ -7,7 +7,7 @@ import type { PublicProperty } from "@/types/database";
 
 interface ConciergeBody {
   message?: string;
-  lang?: "en" | "hi" | "gu";
+  lang?: "en" | "hi" | "gu" | "hinglish";
   leadCapture?: {
     name: string;
     phone: string;
@@ -20,14 +20,20 @@ interface ConciergeBody {
 
 async function generateGeminiReply(params: {
   userMessage: string;
-  lang: "en" | "hi" | "gu";
+  lang: "en" | "hi" | "gu" | "hinglish";
   matches: PublicProperty[];
 }): Promise<string | null> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
 
   const langName =
-    params.lang === "hi" ? "Hindi" : params.lang === "gu" ? "Gujarati" : "English";
+    params.lang === "hi"
+      ? "Hindi"
+      : params.lang === "gu"
+        ? "Gujarati"
+        : params.lang === "hinglish"
+          ? "Hinglish (natural Hindi written in English/Roman letters)"
+          : "English";
 
   const publicSummary =
     params.matches.length > 0
@@ -86,7 +92,10 @@ export async function POST(request: Request) {
   }
 
   const body = (await request.json()) as ConciergeBody;
-  const lang = body.lang === "hi" || body.lang === "gu" ? body.lang : "en";
+  const lang =
+    body.lang === "hi" || body.lang === "gu" || body.lang === "hinglish"
+      ? body.lang
+      : "en";
 
   // 1. Lead / Requirement / Site Visit Capture -> saved directly into /admin/enquiries
   if (body.leadCapture) {
@@ -140,7 +149,9 @@ export async function POST(request: Request) {
         ? `धन्यवाद ${name}! आपका अनुरोध (${enq.enquiry_code}) सेव हो गया है। हमारी टीम जल्द ही आपसे संपर्क करेगी।`
         : lang === "gu"
           ? `આભાર ${name}! તમારી વિનંતી (${enq.enquiry_code}) સેવ થઈ ગઈ છે. અમારી ટીમ ટૂંક સમયમાં તમારો સંપર્ક કરશે.`
-          : `Thank you ${name}! Your requirement (${enq.enquiry_code}) is saved. Our team will coordinate with you shortly.`;
+          : lang === "hinglish"
+            ? `Thank you ${name}! Aapki requirement (${enq.enquiry_code}) save ho gayi hai. Hamari team jaldi aapse coordinate karegi.`
+            : `Thank you ${name}! Your requirement (${enq.enquiry_code}) is saved. Our team will coordinate with you shortly.`;
 
     return NextResponse.json({
       enquiryCode: enq.enquiry_code,
@@ -162,7 +173,9 @@ export async function POST(request: Request) {
         ? "आप अपनी प्रॉपर्टी मुफ़्त में लिस्ट कर सकते हैं — आपका फ़ोन नंबर पूरी तरह गुप्त रहेगा और केवल गंभीर खरीदारों की विज़िट तय की जाएगी।"
         : lang === "gu"
           ? "તમે તમારી પ્રોપર્ટી મફતમાં લિસ્ટ કરી શકો છો — તમારો ફોન નંબર સંપૂર્ણપણે ખાનગી રહેશે અને ફક્ત ગંભીર વિઝિટ જ ગોઠવાશે."
-          : "You can list your property for free with zero spam calls—your personal number stays hidden and only screened visits are scheduled.";
+          : lang === "hinglish"
+            ? "Aap apni property free mein list kar sakte hain — aapka personal number bilkul private rahega aur sirf genuine buyers ki visit schedule hogi."
+            : "You can list your property for free with zero spam calls—your personal number stays hidden and only screened visits are scheduled.";
 
     return NextResponse.json({
       reply,
@@ -178,7 +191,9 @@ export async function POST(request: Request) {
         ? "आप बिना RERA या मालिक का फ़ोन नंबर डाले 2 मिनट में प्रॉपर्टी या लीड डालकर साइड इनकम कमा सकते हैं।"
         : lang === "gu"
           ? "તમે RERA કે માલિકનો નંબર આપ્યા વગર 2 મિનિટમાં પ્રોપર્ટી કે લીડ ઉમેરીને સાઇડ ઇન્કમ કમાઈ શકો છો."
-          : "Anyone can join as a Broker/Referrer in 30 seconds—no RERA or owner phone required—and earn on closed deals.";
+          : lang === "hinglish"
+            ? "Aap bina RERA ya owner ka number diye 30 seconds mein Broker/Referrer join kar sakte hain aur closed deals par side income kama sakte hain."
+            : "Anyone can join as a Broker/Referrer in 30 seconds—no RERA or owner phone required—and earn on closed deals.";
 
     return NextResponse.json({
       reply,
@@ -231,14 +246,18 @@ export async function POST(request: Request) {
         ? `मुझे आपकी ज़रूरत से मिलती ${matches.length} सत्यापित प्रॉपर्टी मिली हैं। नीचे देखें और विज़िट बुक करने के लिए अपना नाम और नंबर दें।`
         : lang === "gu"
           ? `તમારી જરૂરિયાત મુજબ ${matches.length} ચકાસાયેલ પ્રોપર્ટી મળી છે. નીચે જુઓ અને વિઝિટ બુક કરવા તમારું નામ અને નંબર આપો.`
-          : `I found ${matches.length} verified option(s) matching your request. View them below or share your name & phone to book a visit.`;
+          : lang === "hinglish"
+            ? `Aapki requirement se match karte hue ${matches.length} verified option(s) mile hain. Neeche dekhein ya visit book karne ke liye apna naam aur number share karein.`
+            : `I found ${matches.length} verified option(s) matching your request. View them below or share your name & phone to book a visit.`;
   } else {
     fallbackReply =
       lang === "hi"
         ? "अभी पब्लिक लिस्टिंग में सटीक मैच नहीं मिला, लेकिन हमारी टीम के पास ऑफ-मार्केट विकल्प भी होते हैं। नीचे अपना नाम और मोबाइल नंबर भेजें ताकि हम आपकी ज़रूरत सेव कर सकें।"
         : lang === "gu"
           ? "હાલમાં પબ્લિક લિસ્ટિંગમાં બરાબર મેચ મળ્યું નથી, પરંતુ અમારી ટીમ પાસે ઓફ-માર્કેટ વિકલ્પો પણ હોય છે. નીચે તમારું નામ અને મોબાઇલ નંબર મોકલો જેથી અમે તમારી જરૂરિયાત સેવ કરી શકીએ."
-          : "No exact public match right now, but our team also checks off-market verified options. Share your name & mobile number below so we can save your requirement and follow up.";
+          : lang === "hinglish"
+            ? "Abhi public listings mein exact match nahi mila, par hamari team ke paas off-market verified options bhi hote hain. Neeche apna naam aur mobile number share karein taaki hum aapki requirement save karke follow up kar sakein."
+            : "No exact public match right now, but our team also checks off-market verified options. Share your name & mobile number below so we can save your requirement and follow up.";
   }
 
   return NextResponse.json({

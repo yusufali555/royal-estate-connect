@@ -12,7 +12,7 @@ export default function AboutPage() {
   const { lang } = useLanguage();
 
   const copy: Record<
-    Language,
+    "en" | "hi" | "gu",
     {
       title: string;
       intro: string;
@@ -94,7 +94,7 @@ export default function AboutPage() {
     },
   };
 
-  const t = copy[lang];
+  const t = copy[lang === "hinglish" ? "en" : lang];
   const icons = [Lock, CheckCircle2, Users];
 
   return (

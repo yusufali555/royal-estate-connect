@@ -17,29 +17,29 @@ import {
   Users,
 } from "lucide-react";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
-import type { Language } from "@/lib/i18n/translations";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent } from "@/components/ui/Card";
 
+type GuideLang = "en" | "hi" | "gu";
 type RoleTabId = "customers" | "owners" | "brokers" | "builders";
 
 interface RoleContent {
   id: RoleTabId;
-  tabLabel: Record<Language, string>;
-  badge: Record<Language, string>;
-  headline: Record<Language, string>;
-  summary: Record<Language, string>;
+  tabLabel: Record<GuideLang, string>;
+  badge: Record<GuideLang, string>;
+  headline: Record<GuideLang, string>;
+  summary: Record<GuideLang, string>;
   perks: {
     icon: React.ComponentType<{ className?: string }>;
-    title: Record<Language, string>;
-    desc: Record<Language, string>;
+    title: Record<GuideLang, string>;
+    desc: Record<GuideLang, string>;
   }[];
   steps: {
     num: string;
-    title: Record<Language, string>;
-    desc: Record<Language, string>;
+    title: Record<GuideLang, string>;
+    desc: Record<GuideLang, string>;
   }[];
-  ctaLabel: Record<Language, string>;
+  ctaLabel: Record<GuideLang, string>;
   ctaHref: string;
 }
 
@@ -544,34 +544,35 @@ const ROLE_TABS: RoleContent[] = [
 
 export function RoleBenefitsGuide() {
   const { lang } = useLanguage();
+  const uiLang: GuideLang = lang === "hinglish" ? "en" : lang;
   const [activeTab, setActiveTab] = useState<RoleTabId>("customers");
   const current = ROLE_TABS.find((t) => t.id === activeTab) ?? ROLE_TABS[0];
 
-  const pageTitle: Record<Language, string> = {
+  const pageTitle: Record<GuideLang, string> = {
     en: "How Royal Estate Connect Works for You",
     hi: "Royal Estate Connect आपके लिए कैसे काम करता है",
     gu: "Royal Estate Connect તમારા માટે કેવી રીતે કામ કરે છે",
   };
 
-  const pageSubtitle: Record<Language, string> = {
+  const pageSubtitle: Record<GuideLang, string> = {
     en: "Choose your role below to see your exact benefits, privacy protections, and how to get started.",
     hi: "नीचे अपनी भूमिका चुनें और देखें कि आपको क्या फायदे मिलते हैं और शुरुआत कैसे करें।",
     gu: "નીચે તમારી ભૂમિકા પસંદ કરો અને જાણો કે તમને શું ફાયદા મળે છે અને કેવી રીતે શરૂ કરવું.",
   };
 
-  const stepsHeading: Record<Language, string> = {
+  const stepsHeading: Record<GuideLang, string> = {
     en: "How It Works in 3 Simple Steps",
     hi: "3 आसान चरणों में कैसे काम करता है",
     gu: "3 સરળ પગલાંમાં કેવી રીતે કામ કરે છે",
   };
 
-  const promiseTitle: Record<Language, string> = {
+  const promiseTitle: Record<GuideLang, string> = {
     en: "Our Privacy & Trust Promise",
     hi: "हमारी गोपनीयता और भरोसे का वादा",
     gu: "અમારી ગોપનીયતા અને વિશ્વાસનું વચન",
   };
 
-  const promiseDesc: Record<Language, string> = {
+  const promiseDesc: Record<GuideLang, string> = {
     en: "Your phone number is never sold. Every site visit is coordinated. Every referral and lead is tracked.",
     hi: "आपका फ़ोन नंबर कभी बेचा नहीं जाता। हर साइट विज़िट व्यवस्थित होती है। हर रेफरल और लीड सुरक्षित रूप से ट्रैक होता है।",
     gu: "તમારો ફોન નંબર ક્યારેય વેચવામાં આવતો નથી. દરેક સાઇટ વિઝિટ વ્યવસ્થિત થાય છે. દરેક રેફરલ અને લીડ સુરક્ષિત રીતે ટ્રેક થાય છે.",
@@ -580,9 +581,9 @@ export function RoleBenefitsGuide() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-3xl font-bold text-slate-900">{pageTitle[lang]}</h1>
+        <h1 className="text-3xl font-bold text-slate-900">{pageTitle[uiLang]}</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">
-          {pageSubtitle[lang]}
+          {pageSubtitle[uiLang]}
         </p>
       </div>
 
@@ -601,7 +602,7 @@ export function RoleBenefitsGuide() {
                   : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               }`}
             >
-              {tab.tabLabel[lang]}
+              {tab.tabLabel[uiLang]}
             </button>
           );
         })}
@@ -609,12 +610,12 @@ export function RoleBenefitsGuide() {
 
       {/* Active Role Summary */}
       <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-[#FAF9F6] to-white p-6 sm:p-8">
-        <Badge variant="bronze">{current.badge[lang]}</Badge>
+        <Badge variant="bronze">{current.badge[uiLang]}</Badge>
         <h2 className="mt-3 text-2xl font-bold text-slate-900">
-          {current.headline[lang]}
+          {current.headline[uiLang]}
         </h2>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
-          {current.summary[lang]}
+          {current.summary[uiLang]}
         </p>
 
         {/* 4 Key Benefits */}
@@ -627,10 +628,10 @@ export function RoleBenefitsGuide() {
                 </div>
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900">
-                    {perk.title[lang]}
+                    {perk.title[uiLang]}
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                    {perk.desc[lang]}
+                    {perk.desc[uiLang]}
                   </p>
                 </div>
               </CardContent>
@@ -641,7 +642,7 @@ export function RoleBenefitsGuide() {
         {/* 3-Step Journey */}
         <div className="mt-8 border-t border-slate-200 pt-6">
           <h3 className="text-sm font-semibold uppercase tracking-wider text-[#9A7B4F]">
-            {stepsHeading[lang]}
+            {stepsHeading[uiLang]}
           </h3>
           <div className="mt-4 grid gap-4 sm:grid-cols-3">
             {current.steps.map((s) => (
@@ -653,10 +654,10 @@ export function RoleBenefitsGuide() {
                   STEP {s.num}
                 </span>
                 <p className="mt-1 text-sm font-semibold text-slate-900">
-                  {s.title[lang]}
+                  {s.title[uiLang]}
                 </p>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                  {s.desc[lang]}
+                  {s.desc[uiLang]}
                 </p>
               </div>
             ))}
@@ -669,16 +670,16 @@ export function RoleBenefitsGuide() {
             href={current.ctaHref}
             className="inline-flex items-center gap-2 rounded-xl bg-[#0F172A] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 sm:text-sm"
           >
-            {current.ctaLabel[lang]} <ArrowRight className="h-4 w-4 text-[#D6B88C]" />
+            {current.ctaLabel[uiLang]} <ArrowRight className="h-4 w-4 text-[#D6B88C]" />
           </Link>
           <Link
             href="/buy"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 hover:underline"
           >
             <Home className="h-3.5 w-3.5 text-[#9A7B4F]" />
-            {lang === "hi"
+            {uiLang === "hi"
               ? "लाइव प्रॉपर्टी देखें"
-              : lang === "gu"
+              : uiLang === "gu"
                 ? "લાઇવ પ્રોપર્ટી જુઓ"
                 : "Browse Live Properties"}
           </Link>
@@ -689,10 +690,10 @@ export function RoleBenefitsGuide() {
       <div className="rounded-2xl border border-[#0F172A] bg-[#0F172A] p-6 text-white">
         <div className="flex flex-wrap items-center gap-3">
           <ShieldCheck className="h-5 w-5 text-[#E5C99B]" />
-          <p className="text-sm font-bold">{promiseTitle[lang]}</p>
+          <p className="text-sm font-bold">{promiseTitle[uiLang]}</p>
         </div>
         <p className="mt-1.5 text-xs leading-relaxed text-slate-200 sm:text-sm">
-          {promiseDesc[lang]}
+          {promiseDesc[uiLang]}
         </p>
       </div>
     </div>

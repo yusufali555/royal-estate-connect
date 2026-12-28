@@ -83,7 +83,9 @@ export function RexAiConcierge() {
       ? "नमस्ते! मैं REX AI हूँ। बोलें या लिखें कि आपको किस इलाके और बजट में कौन-सी प्रॉपर्टी चाहिए।"
       : lang === "gu"
         ? "નમસ્તે! હું REX AI છું. બોલો અથવા લખો કે તમને કયા વિસ્તાર અને બજેટમાં કેવી પ્રોપર્ટી જોઈએ છે."
-        : "Hi! I am REX AI. Speak or type what property, locality, and budget you are looking for.";
+        : lang === "hinglish"
+          ? "Hi! Main REX AI hoon. Boliye ya likhiye aapko kis area aur budget mein kaisi property chahiye."
+          : "Hi! I am REX AI. Speak or type what property, locality, and budget you are looking for.";
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
 
@@ -111,7 +113,9 @@ export function RexAiConcierge() {
               ? "इस ब्राउज़र में सीधा माइक उपलब्ध नहीं है — कृपया अपने कीबोर्ड का माइक उपयोग करें या टाइप करें।"
               : lang === "gu"
                 ? "આ બ્રાઉઝરમાં સીધું માઇક ઉપલબ્ધ નથી — કૃપા કરીને તમારા કીબોર્ડનું માઇક વાપરો અથવા ટાઇપ કરો."
-                : "In-app voice mic is unavailable on this browser—please tap your keyboard Mic or type below.",
+                : lang === "hinglish"
+                  ? "Is browser mein direct mic available nahi hai — please apna keyboard Mic use karein ya type karein."
+                  : "In-app voice mic is unavailable on this browser—please tap your keyboard Mic or type below.",
         },
       ]);
       return;
@@ -119,7 +123,12 @@ export function RexAiConcierge() {
 
     try {
       const rec = new SpeechRec();
-      rec.lang = lang === "hi" ? "hi-IN" : lang === "gu" ? "gu-IN" : "en-IN";
+      rec.lang =
+        lang === "hi" || lang === "hinglish"
+          ? "hi-IN"
+          : lang === "gu"
+            ? "gu-IN"
+            : "en-IN";
       rec.interimResults = false;
       rec.maxAlternatives = 1;
       setListening(true);
@@ -240,7 +249,9 @@ export function RexAiConcierge() {
       ? ["जुहापुरा में 3BHK 65 लाख", "सरखेज में दुकान किराए पर", "प्रॉपर्टी बेचनी है"]
       : lang === "gu"
         ? ["જુહાપુરામાં 3BHK 65 લાખ", "સરખેજમાં દુકાન ભાડે", "પ્રોપર્ટી વેચવી છે"]
-        : ["3BHK in Juhapura 65 lakh", "Shop on rent in Sarkhej", "List my property"];
+        : lang === "hinglish"
+          ? ["Juhapura mein 3BHK 65 lakh", "Sarkhej mein dukaan rent pe", "Property bechni hai"]
+          : ["3BHK in Juhapura 65 lakh", "Shop on rent in Sarkhej", "List my property"];
 
   return (
     <>
@@ -466,7 +477,9 @@ export function RexAiConcierge() {
                     ? "लिखें या माइक दबाएं..."
                     : lang === "gu"
                       ? "લખો અથવા માઇક દબાવો..."
-                      : "Ask or tap Mic..."
+                      : lang === "hinglish"
+                        ? "Likhein ya Mic dabayein..."
+                        : "Ask or tap Mic..."
               }
               className="h-9 flex-1 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 focus:border-[#9A7B4F] focus:outline-none"
             />

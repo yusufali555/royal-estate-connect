@@ -1,4 +1,4 @@
-export type Language = "en" | "hi" | "gu";
+export type Language = "en" | "hi" | "gu" | "hinglish";
 
 export const LANGUAGE_OPTIONS: {
   code: Language;
@@ -7,6 +7,7 @@ export const LANGUAGE_OPTIONS: {
   nativeLabel: string;
 }[] = [
   { code: "en", short: "EN", label: "English", nativeLabel: "English" },
+  { code: "hinglish", short: "Hing", label: "Hinglish", nativeLabel: "Hinglish" },
   { code: "hi", short: "हिं", label: "Hindi", nativeLabel: "हिन्दी" },
   { code: "gu", short: "ગુ", label: "Gujarati", nativeLabel: "ગુજરાતી" },
 ];
@@ -415,10 +416,145 @@ const GU: Record<TranslationKey, string> = {
   "prop.overview": "વિગત",
 };
 
+const HINGLISH: Record<TranslationKey, string> = {
+  "nav.buy": "Kharido",
+  "nav.rent": "Kiraya",
+  "nav.commercial": "Commercial",
+  "nav.landPlots": "Zameen & Plots",
+  "nav.projects": "Naye Projects",
+  "nav.howItWorks": "Kaise Kaam Karta Hai",
+  "nav.signIn": "Sign In",
+  "nav.register": "Register Karein",
+  "nav.listProperty": "Property Daalein",
+  "nav.home": "Home",
+  "nav.explore": "Khojein",
+  "nav.list": "List",
+  "nav.deals": "Deals",
+  "nav.account": "Account",
+  "lang.choose": "Apni Pasandida Language Chunein",
+  "lang.settingsTitle": "Language Settings",
+  "lang.settingsDesc": "Royal Estate Connect ke liye apni preferred language select karein.",
+  "auth.signInTitle": "Royal Estate Connect mein Sign In karein",
+  "auth.signInDesc": "Apna private dashboard, enquiries, requirements aur deals dekhein.",
+  "auth.signInBtn": "Sign In",
+  "auth.createAccountTitle": "Naya Account Banayein",
+  "auth.registerBtn": "Register Karein",
+  "hero.badgeLocation": "Ahmedabad, Gujarat",
+  "hero.badgePrivacy": "Number Bilkul Private Rahega",
+  "hero.title": "Verified property search, poori privacy aur bharose ke saath.",
+  "hero.subtitle":
+    "Ahmedabad aur Gujarat mein verified ghar, commercial spaces aur plots dekhein — bina kisi spam call ya unverified broker ke.",
+  "hero.protectsTitle": "Royal Estate Connect Aapko Kaise Protect Karta Hai",
+  "hero.protect1Title": "Owner aur Broker Identity Private",
+  "hero.protect1Desc":
+    "Phone numbers, exact address aur documents Admin verification ke peeche safe rehte hain.",
+  "hero.protect2Title": "Har Listing Admin-Reviewed",
+  "hero.protect2Desc":
+    "Property live hone se pehle automated system contact leak rokta hai.",
+  "hero.protect3Title": "Structured Network",
+  "hero.protect3Desc":
+    "Verified brokers aur channel partners Deal IDs ke through safe kaam karte hain.",
+  "home.featuredEyebrow": "Privacy-Protected Showcase",
+  "home.featuredTitle": "Featured Listings",
+  "home.featuredLiveDesc":
+    "Latest approved ghar, commercial aur plot options — owner privacy ke saath.",
+  "home.featuredSampleDesc":
+    "Juhapura, Sarkhej aur Ahmedabad listings ka safe preview.",
+  "home.viewAll": "Saari properties dekhein",
+  "home.viewPropertyDetails": "Property Details Dekhein",
+  "home.browseApproved": "Approved Listings Dekhein",
+  "home.watermarkedSlot": "Watermarked & Privacy-Protected",
+  "rex.royal": "Royal",
+  "rex.estate": "Estate",
+  "rex.x": "Exchange, Connections & Opportunities",
+  "home.searchEyebrow": "Search Inventory",
+  "home.searchHeading": "Category aur Area ke Hisaab se Property Khojein",
+  "home.searchPlaceholder": "Area ya city likhein (jaise Juhapura)",
+  "home.searchBuy": "Property Kharidein",
+  "home.searchRent": "Kiraye pe Property",
+  "home.searchCommercial": "Commercial",
+  "home.searchLand": "Zameen & Plots",
+  "home.searchProjects": "Naye Projects",
+  "home.searchBtn": "Properties Dekhein",
+  "home.quickSearch": "Quick search:",
+  "home.allAhmedabad": "Poora Ahmedabad",
+  "home.segmentsEyebrow": "Category ke Hisaab se",
+  "home.segmentsTitle": "Verified Property Segments Dekhein",
+  "home.browseAll": "Saari listings dekhein",
+  "home.forSale": "Bechne ke Liye (Sale)",
+  "home.forRent": "Kiraye ke Liye (Rent)",
+  "home.newProjects": "Naye Projects",
+  "home.forSaleDesc":
+    "Flats, independent ghar, villas, commercial units aur clear-title plots.",
+  "home.forRentDesc":
+    "Ghar, offices, dukaan aur godown — scheduled site visits ke saath.",
+  "home.newProjectsDesc":
+    "RERA-verified builder launches aur approved project inventory.",
+  "home.residential": "Residential",
+  "home.residentialSub": "Flats, Ghar & Villas",
+  "home.landPlots": "Zameen & Plots",
+  "home.landPlotsSub": "NA Plots & Open Land",
+  "home.shopsRetail": "Dukaan & Showroom",
+  "home.shopsRetailSub": "Showrooms & Main Road",
+  "home.offices": "Offices",
+  "home.officesSub": "Corporate & Commercial",
+  "home.warehouses": "Godown / Warehouse",
+  "home.warehousesSub": "Godowns & Logistics",
+  "home.industrial": "Industrial",
+  "home.industrialSub": "Sheds & Industrial Plots",
+  "home.brokerBadge": "Brokers & Referrers",
+  "home.brokerNetwork": "Independent Broker Network",
+  "home.brokerDesc":
+    "Independent brokers aur referrers transparent deal tracking aur protected client identities ke saath safe kaam karte hain.",
+  "home.joinBroker": "Broker / Referrer Banein",
+  "home.cpBadge": "Builders & Channel Partners",
+  "home.cpHub": "Builder & Channel Partner Hub",
+  "home.cpDesc":
+    "Builders RERA-verified projects, brochures aur official commission terms share karte hain; partners leads aur visits track karte hain.",
+  "home.becomeCp": "Channel Partner Banein",
+  "home.whyTitle": "Royal Estate Connect Kyun?",
+  "home.whySubtitle":
+    "Serious property deals ke liye jahan privacy, verification aur trust sabse zaroori hai.",
+  "home.why1Title": "Poori Identity & Address Privacy",
+  "home.why1Desc":
+    "Owner ka naam, phone number, exact address aur private documents kabhi public nahi hote.",
+  "home.why2Title": "Admin-Verified Listings",
+  "home.why2Desc":
+    "Har listing review hoti hai aur automated checks contact leak rokte hain.",
+  "home.why3Title": "Centralized Deal Governance",
+  "home.why3Desc":
+    "Enquiries, buyer matching, site visits aur agreements cleanly manage hote hain.",
+  "home.ctaListTitle": "Bechne ya kiraye pe dene ke liye property hai?",
+  "home.ctaListDesc":
+    "Apni property free mein list karein. Aapka number bilkul private rahega.",
+  "home.ctaListBtn": "Free Property List Karein",
+  "home.ctaReqTitle": "Kharidne ya kiraye pe property dhoondh rahe hain?",
+  "home.ctaReqDesc":
+    "Apna budget, area aur requirement batayein taaki hum verified options match karein.",
+  "home.ctaReqBtn": "Buyer / Tenant Requirement Bhejein",
+  "footer.tagline":
+    "Connecting Property. Creating Opportunities. Ahmedabad & Gujarat mein privacy aur verified listings ke saath trusted property network.",
+  "footer.marketplace": "Marketplace",
+  "footer.network": "Network & Partners",
+  "footer.company": "Company & Rules",
+  "footer.buyProps": "Properties Kharidein",
+  "footer.rentProps": "Kiraye ki Properties",
+  "footer.builderOnboarding": "Builder Onboarding",
+  "footer.about": "Platform ke Baare Mein",
+  "footer.contact": "Contact & Support",
+  "footer.privacy": "Privacy Policy",
+  "footer.terms": "Terms & Conditions",
+  "prop.translateBtn": "Title & Description Translate Karein",
+  "prop.translating": "Translate ho raha hai...",
+  "prop.showOriginal": "Original Dikhao",
+  "prop.overview": "Overview",
+};
+
 export const TRANSLATIONS: Record<Language, Record<TranslationKey, string>> = {
   en: EN,
   hi: HI,
   gu: GU,
+  hinglish: HINGLISH,
 };
 
 export function translate(lang: Language, key: TranslationKey): string {

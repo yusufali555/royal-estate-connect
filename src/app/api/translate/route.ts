@@ -30,7 +30,12 @@ export async function POST(request: Request) {
     targetLang?: string;
   };
 
-  const targetLang = body.targetLang === "hi" || body.targetLang === "gu" ? body.targetLang : null;
+  const targetLang =
+    body.targetLang === "hi" || body.targetLang === "hinglish"
+      ? "hi"
+      : body.targetLang === "gu"
+        ? "gu"
+        : null;
   if (!targetLang) {
     return NextResponse.json({ error: "Unsupported target language." }, { status: 400 });
   }

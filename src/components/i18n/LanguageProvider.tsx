@@ -36,7 +36,12 @@ function subscribeLang(callback: () => void) {
 function getLangSnapshot(): Language {
   try {
     const stored = window.localStorage.getItem(LANG_STORAGE_KEY);
-    if (stored === "hi" || stored === "gu" || stored === "en") {
+    if (
+      stored === "hi" ||
+      stored === "gu" ||
+      stored === "hinglish" ||
+      stored === "en"
+    ) {
       return stored;
     }
   } catch {
