@@ -3,8 +3,15 @@ import { createClient } from "@/lib/supabase/server";
 
 interface ManagePropertyBody {
   propertyId: string;
-  action: "update_price" | "pause" | "resume" | "mark_sold" | "mark_rented";
+  action:
+    | "update_price"
+    | "pause"
+    | "resume"
+    | "mark_sold"
+    | "mark_rented"
+    | "delete_photo";
   askingPrice?: number;
+  mediaId?: string;
 }
 
 export async function POST(request: Request) {
@@ -40,6 +47,49 @@ export async function POST(request: Request) {
       { error: "Property not found or access denied." },
       { status: 403 }
     );
+  }
+
+  if (body.action === "delete_photo") {
+    if (!body.mediaId) {
+      return NextResponse.json({ error: "mediaId is required." }, { status: 400 });
+    }
+
+    const { data: mediaRow } = await supabase
+      .from("property_media")
+      .select("id, storage_path")
+      .eq("id", body.mediaId)
+      .eq("property_id", prop.id)
+      .maybeSingle();
+
+    if (!mediaRow) {
+      return NextResponse.json({ error: "Photo not found." }, { status: 404 });
+    }
+
+    if (mediaRow.storage_path) {
+      await supabase.storage
+        .from("property-public-media")
+        .remove([mediaRow.storage_path]);
+    }
+
+    const { error: delErr } = await supabase
+      .from("property_media")
+      .delete()
+      .eq("id", mediaRow.id)
+      .eq("property_id", prop.id);
+
+    if (delErr) {
+      return NextResponse.json({ error: delErr.message }, { status: 400 });
+    }
+
+    await supabase.from("audit_logs").insert({
+      actor_id: user.id,
+      action: "property_photo_deleted",
+      entity_type: "property_media",
+      entity_id: mediaRow.id,
+      metadata: { property_id: prop.id },
+    });
+
+    return NextResponse.json({ deletedMediaId: mediaRow.id });
   }
 
   if (body.action === "update_price") {

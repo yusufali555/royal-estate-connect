@@ -31,7 +31,7 @@ export default async function MyPropertiesPage() {
     ? await supabase
         .from("property_submissions")
         .select(
-          "id, submission_code, status, admin_notes, created_at, properties(id, public_listing_id, title, city, locality, asking_price, intent, status)"
+          "id, submission_code, status, admin_notes, leakage_flags, created_at, properties(id, public_listing_id, title, city, locality, asking_price, intent, status)"
         )
         .eq("submitted_by", ctx.userId)
         .order("created_at", { ascending: false })
@@ -48,10 +48,15 @@ export default async function MyPropertiesPage() {
   let savesRes: { data: { property_id: string | null }[] | null } = { data: [] };
   let enquiriesRes: { data: { property_id: string | null }[] | null } = { data: [] };
   let visitsRes: { data: { property_id: string | null }[] | null } = { data: [] };
+  let mediaRes: {
+    data:
+      | { id: string; property_id: string; public_url: string; sort_order: number }[]
+      | null;
+  } = { data: [] };
 
   if (statsClient && propIds.length > 0) {
     try {
-      [savesRes, enquiriesRes, visitsRes] = await Promise.all([
+      [savesRes, enquiriesRes, visitsRes, mediaRes] = await Promise.all([
         statsClient
           .from("saved_properties")
           .select("property_id")
@@ -64,10 +69,22 @@ export default async function MyPropertiesPage() {
           .from("site_visits")
           .select("property_id")
           .in("property_id", propIds),
+        statsClient
+          .from("property_media")
+          .select("id, property_id, public_url, sort_order")
+          .in("property_id", propIds)
+          .order("sort_order", { ascending: true }),
       ]);
     } catch {
       // Non-blocking fallback if stats query is restricted
     }
+  }
+
+  const mediaByProp = new Map<string, { id: string; public_url: string; sort_order: number }[]>();
+  for (const m of mediaRes.data ?? []) {
+    const arr = mediaByProp.get(m.property_id) ?? [];
+    arr.push(m);
+    mediaByProp.set(m.property_id, arr);
   }
 
   const countByProp = (rows: { property_id: string | null }[] | null | undefined) => {
@@ -85,11 +102,19 @@ export default async function MyPropertiesPage() {
 
   const items: MySubmissionItem[] = (submissions ?? []).map((sub) => {
     const prop = Array.isArray(sub.properties) ? sub.properties[0] : sub.properties;
+    const rawFlags = Array.isArray(sub.leakage_flags)
+      ? (sub.leakage_flags as { field?: string }[])
+      : [];
+    const flaggedPhotoFields = rawFlags
+      .map((f) => f.field || "")
+      .filter((f) => f.startsWith("photo_"));
+
     return {
       id: sub.id,
       submission_code: sub.submission_code,
       status: sub.status,
       admin_notes: sub.admin_notes,
+      flaggedPhotoFields,
       property: prop
         ? {
             id: prop.id,
@@ -103,6 +128,7 @@ export default async function MyPropertiesPage() {
             savesCount: savesByProp.get(prop.id) ?? 0,
             enquiriesCount: enquiriesByProp.get(prop.id) ?? 0,
             visitsCount: visitsByProp.get(prop.id) ?? 0,
+            photos: mediaByProp.get(prop.id) ?? [],
           }
         : null,
     };

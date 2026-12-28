@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { detectContactLeakage } from "@/lib/privacy/leakageCheck";
+import { detectContactLeakage, type LeakageFlag } from "@/lib/privacy/leakageCheck";
 import { toApproxCoordinate } from "@/lib/privacy/sanitize";
 
 interface SubmitBody {
@@ -39,6 +39,7 @@ interface SubmitBody {
     isWatermarked: boolean;
     mediaType?: string;
   }[];
+  photoFlags?: LeakageFlag[];
 }
 
 function extractCoordsFromGoogleMapsUrl(
@@ -99,10 +100,24 @@ export async function POST(request: Request) {
       ? "Broker / Referrer (Commission Eligible)"
       : "Property Owner (No Commission)";
 
-  const leakageFlags = detectContactLeakage({
+  const textLeakageFlags = detectContactLeakage({
     title: body.title,
     description: body.description,
   });
+
+  const safePhotoFlags: LeakageFlag[] = Array.isArray(body.photoFlags)
+    ? body.photoFlags
+        .filter(
+          (f) =>
+            f &&
+            typeof f.type === "string" &&
+            typeof f.field === "string" &&
+            typeof f.match === "string"
+        )
+        .slice(0, 20)
+    : [];
+
+  const leakageFlags = [...textLeakageFlags, ...safePhotoFlags];
 
   const isCleanForAutoPublish =
     leakageFlags.length === 0 && Number(body.askingPrice) >= 1000;

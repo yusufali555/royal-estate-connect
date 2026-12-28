@@ -12,6 +12,7 @@ import {
   PauseCircle,
   Pencil,
   PlayCircle,
+  Trash2,
 } from "lucide-react";
 import { formatPrice } from "@/lib/format/currency";
 import { Badge } from "@/components/ui/Badge";
@@ -24,6 +25,7 @@ export interface MySubmissionItem {
   submission_code: string;
   status: string;
   admin_notes: string | null;
+  flaggedPhotoFields?: string[];
   property: {
     id: string;
     public_listing_id: string;
@@ -36,6 +38,7 @@ export interface MySubmissionItem {
     savesCount: number;
     enquiriesCount: number;
     visitsCount: number;
+    photos?: { id: string; public_url: string; sort_order: number }[];
   } | null;
 }
 
@@ -48,8 +51,15 @@ export function MyPropertiesClient({ items }: { items: MySubmissionItem[] }) {
 
   async function runAction(
     propertyId: string,
-    action: "update_price" | "pause" | "resume" | "mark_sold" | "mark_rented",
-    askingPrice?: number
+    action:
+      | "update_price"
+      | "pause"
+      | "resume"
+      | "mark_sold"
+      | "mark_rented"
+      | "delete_photo",
+    askingPrice?: number,
+    mediaId?: string
   ) {
     setError(null);
     setBusyId(propertyId);
@@ -57,7 +67,7 @@ export function MyPropertiesClient({ items }: { items: MySubmissionItem[] }) {
       const res = await fetch("/api/properties/manage", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ propertyId, action, askingPrice }),
+        body: JSON.stringify({ propertyId, action, askingPrice, mediaId }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Update failed.");
@@ -164,6 +174,61 @@ export function MyPropertiesClient({ items }: { items: MySubmissionItem[] }) {
                   </Link>
                 )}
               </div>
+
+              {/* Uploaded Photos (Owner can delete any photo showing numbers) */}
+              {prop.photos && prop.photos.length > 0 && (
+                <div className="space-y-2 border-t border-slate-100 pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      Uploaded Photos ({prop.photos.length})
+                    </p>
+                    {sub.flaggedPhotoFields && sub.flaggedPhotoFields.length > 0 && (
+                      <Badge variant="warning">
+                        Contact/number detected in {sub.flaggedPhotoFields.join(", ")} — delete flagged photo if needed
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:grid-cols-5">
+                    {prop.photos.map((photo, idx) => {
+                      const isFlagged = sub.flaggedPhotoFields?.includes(
+                        `photo_${idx + 1}`
+                      );
+                      return (
+                        <div
+                          key={photo.id}
+                          className={`relative overflow-hidden rounded-lg border bg-slate-50 ${
+                            isFlagged ? "border-amber-400 ring-1 ring-amber-300" : "border-slate-200"
+                          }`}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={photo.public_url}
+                            alt={`Property photo ${idx + 1}`}
+                            className="h-20 w-full object-cover"
+                          />
+                          <div className="flex items-center justify-between gap-1 px-2 py-1">
+                            <span className="text-[10px] font-medium text-slate-600">
+                              #{idx + 1} {isFlagged ? "(Flagged)" : ""}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                runAction(prop.id, "delete_photo", undefined, photo.id)
+                              }
+                              title="Delete photo"
+                              className="inline-flex cursor-pointer items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Action Bar: Edit Price, Pause/Resume, Mark Sold/Rented */}
               <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">

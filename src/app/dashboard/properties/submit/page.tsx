@@ -7,6 +7,8 @@ import { CATEGORY_LABELS } from "@/lib/format/currency";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 import { watermarkAndCompressImage } from "@/lib/privacy/watermark";
+import { scanPhotoForLeakage } from "@/lib/privacy/photoScan";
+import type { LeakageFlag } from "@/lib/privacy/leakageCheck";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input, Select, Textarea } from "@/components/ui/FormFields";
@@ -112,10 +114,16 @@ export default function SubmitPropertyPage() {
         publicUrl: string;
         isWatermarked: boolean;
       }[] = [];
+      const photoFlags: LeakageFlag[] = [];
 
-      for (const file of photoFiles) {
+      for (let i = 0; i < photoFiles.length; i++) {
+        const file = photoFiles[i];
         if (!file.type.startsWith("image/") || file.size > MAX_FILE_SIZE_BYTES) {
           throw new Error(`Invalid photo "${file.name}". Max 5MB image files allowed.`);
+        }
+        const detected = await scanPhotoForLeakage(file, i);
+        if (detected.length > 0) {
+          photoFlags.push(...detected);
         }
         const watermarkedBlob = await watermarkAndCompressImage(file);
         const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
@@ -174,6 +182,7 @@ export default function SubmitPropertyPage() {
           ownerMobile,
           ownerEmail,
           media: uploadedMedia,
+          photoFlags,
         }),
       });
 
@@ -210,8 +219,8 @@ export default function SubmitPropertyPage() {
             </p>
             <p className="text-xs text-slate-500">
               {result.autoPublished
-                ? "Your listing passed automated privacy checks and is live now. Our Admin team may add the Verified badge after review."
-                : "Status is SUBMITTED (Pending Review). Automated checks flagged it for quick Admin review before publishing."}
+                ? "Your listing and photos passed automated privacy checks and are live now. Our Admin team may add the Verified badge after review."
+                : "Your listing and photos are uploaded! Automated checks spotted possible contact info (in text or a photo), so it has been sent to Admin for approval—nothing was deleted, and you can also remove flagged photos in My Submissions."}
             </p>
             {result.leakageFlagsCount > 0 && (
               <AlertBanner variant="warning">
