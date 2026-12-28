@@ -60,10 +60,12 @@ export interface LocalityIntelligence {
   saleMaxPrice: number | null;
   saleAvgPerSqFt: number | null;
   saleAvgPerSqYd: number | null;
+  saleTrendPct: number | null;
   rentAvgPrice: number | null;
   rentMinPrice: number | null;
   rentMaxPrice: number | null;
   rentAvgPerSqFt: number | null;
+  rentTrendPct: number | null;
   buyerReqCount: number;
   tenantReqCount: number;
   totalReqCount: number;
@@ -88,9 +90,48 @@ function normalizePlace(city: string | null | undefined, locality: string | null
   };
 }
 
+interface WeightedSample {
+  value: number;
+  weight: number;
+  isRecent: boolean;
+}
+
+const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
+const ONE_EIGHTY_DAYS_MS = 180 * 24 * 60 * 60 * 1000;
+
+function getRecencyMeta(isoDate: string, nowMs: number): { weight: number; isRecent: boolean } {
+  const ts = new Date(isoDate).getTime();
+  if (!Number.isFinite(ts)) return { weight: 1, isRecent: false };
+  const ageMs = Math.max(0, nowMs - ts);
+  if (ageMs <= NINETY_DAYS_MS) return { weight: 3, isRecent: true };
+  if (ageMs <= ONE_EIGHTY_DAYS_MS) return { weight: 2, isRecent: false };
+  return { weight: 1, isRecent: false };
+}
+
 function avg(nums: number[]): number | null {
   if (nums.length === 0) return null;
   return Math.round(nums.reduce((s, n) => s + n, 0) / nums.length);
+}
+
+function weightedAvg(samples: WeightedSample[]): number | null {
+  if (samples.length === 0) return null;
+  let totalWeight = 0;
+  let weightedSum = 0;
+  for (const s of samples) {
+    weightedSum += s.value * s.weight;
+    totalWeight += s.weight;
+  }
+  if (totalWeight <= 0) return null;
+  return Math.round(weightedSum / totalWeight);
+}
+
+function computeTrendPct(samples: WeightedSample[]): number | null {
+  const recent = samples.filter((s) => s.isRecent).map((s) => s.value);
+  const older = samples.filter((s) => !s.isRecent).map((s) => s.value);
+  const recentAvg = avg(recent);
+  const olderAvg = avg(older);
+  if (!recentAvg || !olderAvg || olderAvg <= 0) return null;
+  return Math.round(((recentAvg - olderAvg) / olderAvg) * 100);
 }
 
 export function buildLocalityIntelligence(input: {
@@ -100,7 +141,9 @@ export function buildLocalityIntelligence(input: {
   siteVisits: IntelActivityRow[];
   likes: IntelActivityRow[];
   deals: IntelDealRow[];
+  nowMs?: number;
 }): LocalityIntelligence[] {
+  const nowMs = input.nowMs ?? Date.now();
   const propById = new Map<string, IntelPropertyRow>();
   for (const p of input.properties) {
     propById.set(p.id, p);
@@ -110,11 +153,11 @@ export function buildLocalityIntelligence(input: {
     key: string;
     city: string;
     locality: string;
-    salePrices: number[];
-    salePerSqFt: number[];
-    salePerSqYd: number[];
-    rentPrices: number[];
-    rentPerSqFt: number[];
+    salePrices: WeightedSample[];
+    salePerSqFt: WeightedSample[];
+    salePerSqYd: WeightedSample[];
+    rentPrices: WeightedSample[];
+    rentPerSqFt: WeightedSample[];
     activeSaleCount: number;
     activeRentCount: number;
     buyerReqCount: number;
@@ -163,19 +206,29 @@ export function buildLocalityIntelligence(input: {
   for (const p of input.properties) {
     const b = getBucket(p.city, p.locality);
     const price = Number(p.asking_price || 0);
+    const recency = getRecencyMeta(p.published_at || p.created_at, nowMs);
     if (price > 0) {
       if (p.intent === "sale") {
-        b.salePrices.push(price);
+        b.salePrices.push({ value: price, ...recency });
         if (p.carpet_area_sqft && p.carpet_area_sqft > 0) {
-          b.salePerSqFt.push(price / Number(p.carpet_area_sqft));
+          b.salePerSqFt.push({
+            value: price / Number(p.carpet_area_sqft),
+            ...recency,
+          });
         }
         if (p.plot_area_sq_yd && p.plot_area_sq_yd > 0) {
-          b.salePerSqYd.push(price / Number(p.plot_area_sq_yd));
+          b.salePerSqYd.push({
+            value: price / Number(p.plot_area_sq_yd),
+            ...recency,
+          });
         }
       } else {
-        b.rentPrices.push(price);
+        b.rentPrices.push({ value: price, ...recency });
         if (p.carpet_area_sqft && p.carpet_area_sqft > 0) {
-          b.rentPerSqFt.push(price / Number(p.carpet_area_sqft));
+          b.rentPerSqFt.push({
+            value: price / Number(p.carpet_area_sqft),
+            ...recency,
+          });
         }
       }
     }
@@ -253,21 +306,26 @@ export function buildLocalityIntelligence(input: {
       b.siteVisitsCount * 3 +
       b.likesCount;
 
+    const saleRaw = b.salePrices.map((s) => s.value);
+    const rentRaw = b.rentPrices.map((s) => s.value);
+
     return {
       key: b.key,
       city: b.city,
       locality: b.locality,
       activeSaleCount: b.activeSaleCount,
       activeRentCount: b.activeRentCount,
-      saleAvgPrice: avg(b.salePrices),
-      saleMinPrice: b.salePrices.length ? Math.min(...b.salePrices) : null,
-      saleMaxPrice: b.salePrices.length ? Math.max(...b.salePrices) : null,
-      saleAvgPerSqFt: avg(b.salePerSqFt),
-      saleAvgPerSqYd: avg(b.salePerSqYd),
-      rentAvgPrice: avg(b.rentPrices),
-      rentMinPrice: b.rentPrices.length ? Math.min(...b.rentPrices) : null,
-      rentMaxPrice: b.rentPrices.length ? Math.max(...b.rentPrices) : null,
-      rentAvgPerSqFt: avg(b.rentPerSqFt),
+      saleAvgPrice: weightedAvg(b.salePrices),
+      saleMinPrice: saleRaw.length ? Math.min(...saleRaw) : null,
+      saleMaxPrice: saleRaw.length ? Math.max(...saleRaw) : null,
+      saleAvgPerSqFt: weightedAvg(b.salePerSqFt),
+      saleAvgPerSqYd: weightedAvg(b.salePerSqYd),
+      saleTrendPct: computeTrendPct(b.salePrices),
+      rentAvgPrice: weightedAvg(b.rentPrices),
+      rentMinPrice: rentRaw.length ? Math.min(...rentRaw) : null,
+      rentMaxPrice: rentRaw.length ? Math.max(...rentRaw) : null,
+      rentAvgPerSqFt: weightedAvg(b.rentPerSqFt),
+      rentTrendPct: computeTrendPct(b.rentPrices),
       buyerReqCount: b.buyerReqCount,
       tenantReqCount: b.tenantReqCount,
       totalReqCount,
@@ -290,7 +348,8 @@ export function buildLocalityIntelligence(input: {
  */
 export function detectPriceOutliers(
   properties: IntelPropertyRow[],
-  thresholdRatio = 0.35
+  thresholdRatio = 0.35,
+  nowMs = Date.now()
 ): PriceOutlierAlert[] {
   const activeStatuses = new Set(["published", "submitted", "under_review"]);
   const candidates = properties.filter(
@@ -312,18 +371,27 @@ export function detectPriceOutliers(
   for (const group of groups.values()) {
     if (group.length < 2) continue;
 
-    // Compute group averages for per-sqft, per-sqyd, and total asking price
-    const sqFtRates = group
+    // Compute time-weighted group averages so recent rates anchor the baseline
+    const sqFtRates: WeightedSample[] = group
       .filter((p) => p.carpet_area_sqft && p.carpet_area_sqft > 0)
-      .map((p) => Number(p.asking_price) / Number(p.carpet_area_sqft));
-    const sqYdRates = group
+      .map((p) => ({
+        value: Number(p.asking_price) / Number(p.carpet_area_sqft),
+        ...getRecencyMeta(p.published_at || p.created_at, nowMs),
+      }));
+    const sqYdRates: WeightedSample[] = group
       .filter((p) => p.plot_area_sq_yd && p.plot_area_sq_yd > 0)
-      .map((p) => Number(p.asking_price) / Number(p.plot_area_sq_yd));
-    const prices = group.map((p) => Number(p.asking_price));
+      .map((p) => ({
+        value: Number(p.asking_price) / Number(p.plot_area_sq_yd),
+        ...getRecencyMeta(p.published_at || p.created_at, nowMs),
+      }));
+    const prices: WeightedSample[] = group.map((p) => ({
+      value: Number(p.asking_price),
+      ...getRecencyMeta(p.published_at || p.created_at, nowMs),
+    }));
 
-    const avgSqFt = sqFtRates.length >= 2 ? avg(sqFtRates) : null;
-    const avgSqYd = sqYdRates.length >= 2 ? avg(sqYdRates) : null;
-    const avgPrice = avg(prices);
+    const avgSqFt = sqFtRates.length >= 2 ? weightedAvg(sqFtRates) : null;
+    const avgSqYd = sqYdRates.length >= 2 ? weightedAvg(sqYdRates) : null;
+    const avgPrice = weightedAvg(prices);
 
     for (const p of group) {
       let value = Number(p.asking_price);

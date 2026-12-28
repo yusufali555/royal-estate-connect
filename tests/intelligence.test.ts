@@ -161,4 +161,51 @@ describe("Market Intelligence Aggregation Engine", () => {
     assert.ok(low);
     assert.equal(low.direction, "too_low");
   });
+
+  it("weights last-90-day prices 3x higher and computes rising trend %", () => {
+    const nowMs = new Date("2026-12-29T00:00:00Z").getTime();
+    const rows = buildLocalityIntelligence({
+      nowMs,
+      properties: [
+        {
+          id: "old1",
+          city: "Ahmedabad",
+          locality: "Bopal",
+          intent: "sale",
+          asking_price: 5000000,
+          carpet_area_sqft: null,
+          plot_area_sq_yd: null,
+          status: "published",
+          created_at: "2026-01-01T00:00:00Z",
+          published_at: "2026-01-01T00:00:00Z",
+          updated_at: "2026-01-01T00:00:00Z",
+        },
+        {
+          id: "new1",
+          city: "Ahmedabad",
+          locality: "Bopal",
+          intent: "sale",
+          asking_price: 7000000,
+          carpet_area_sqft: null,
+          plot_area_sq_yd: null,
+          status: "published",
+          created_at: "2026-12-15T00:00:00Z",
+          published_at: "2026-12-15T00:00:00Z",
+          updated_at: "2026-12-15T00:00:00Z",
+        },
+      ],
+      requirements: [],
+      enquiries: [],
+      siteVisits: [],
+      likes: [],
+      deals: [],
+    });
+
+    const bopal = rows.find((r) => r.locality === "Bopal");
+    assert.ok(bopal);
+    // (50L*1 + 70L*3) / 4 = 65L
+    assert.equal(bopal.saleAvgPrice, 6500000);
+    // (70L - 50L) / 50L = +40%
+    assert.equal(bopal.saleTrendPct, 40);
+  });
 });

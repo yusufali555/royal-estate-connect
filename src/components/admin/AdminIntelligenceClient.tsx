@@ -316,7 +316,7 @@ export function AdminIntelligenceClient({
                 Locality Rates, Demand &amp; Closing Speed
               </CardTitle>
               <CardDescription>
-                Live intelligence computed from published/closed listings, buyer &amp; tenant requirements, enquiries, visits, and likes.
+                90-day time-weighted rates &amp; live intelligence from listings, requirements, enquiries, visits, and likes.
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -389,9 +389,20 @@ export function AdminIntelligenceClient({
                       <td className="py-3.5 pr-4 align-top">
                         {row.saleAvgPrice ? (
                           <div className="space-y-0.5">
-                            <p className="font-semibold text-slate-900">
-                              {formatPrice(row.saleAvgPrice)}
-                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="font-semibold text-slate-900">
+                                {formatPrice(row.saleAvgPrice)}
+                              </p>
+                              {row.saleTrendPct !== null && row.saleTrendPct !== 0 && (
+                                <Badge
+                                  variant={row.saleTrendPct > 0 ? "success" : "warning"}
+                                >
+                                  {row.saleTrendPct > 0
+                                    ? `↑ +${row.saleTrendPct}%`
+                                    : `↓ ${row.saleTrendPct}%`}
+                                </Badge>
+                              )}
+                            </div>
                             <p className="text-[11px] text-slate-500">
                               {row.saleMinPrice !== row.saleMaxPrice &&
                               row.saleMinPrice &&
@@ -417,9 +428,20 @@ export function AdminIntelligenceClient({
                       <td className="py-3.5 pr-4 align-top">
                         {row.rentAvgPrice ? (
                           <div className="space-y-0.5">
-                            <p className="font-semibold text-slate-900">
-                              {formatPrice(row.rentAvgPrice)}/mo
-                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="font-semibold text-slate-900">
+                                {formatPrice(row.rentAvgPrice)}/mo
+                              </p>
+                              {row.rentTrendPct !== null && row.rentTrendPct !== 0 && (
+                                <Badge
+                                  variant={row.rentTrendPct > 0 ? "success" : "warning"}
+                                >
+                                  {row.rentTrendPct > 0
+                                    ? `↑ +${row.rentTrendPct}%`
+                                    : `↓ ${row.rentTrendPct}%`}
+                                </Badge>
+                              )}
+                            </div>
                             <p className="text-[11px] text-slate-500">
                               {row.activeRentCount} active rent
                             </p>
