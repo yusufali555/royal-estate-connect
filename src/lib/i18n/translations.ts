@@ -100,7 +100,7 @@ const EN = {
   "home.brokerBadge": "Brokers & Referrers",
   "home.brokerNetwork": "Independent Broker Network",
   "home.brokerDesc":
-    "Independent brokers and referrers collaborate securely on shared inventory and buyer mandates with documented brokerage splits, Deal IDs, and protected client identities.",
+    "Independent brokers and referrers collaborate securely on shared inventory and buyer mandates with transparent deal tracking and protected client identities.",
   "home.joinBroker": "Join as Independent Broker",
   "home.cpBadge": "Builders & Channel Partners",
   "home.cpHub": "Builder & Channel Partner Hub",
@@ -236,7 +236,7 @@ const HI: Record<TranslationKey, string> = {
   "home.brokerBadge": "ब्रोकर और रेफरर",
   "home.brokerNetwork": "इंडिपेंडेंट ब्रोकर नेटवर्क",
   "home.brokerDesc":
-    "स्वतंत्र ब्रोकर और रेफरर तय ब्रोकरेज हिस्सेदारी, Deal ID और सुरक्षित क्लाइंट पहचान के साथ मिलकर काम करते हैं।",
+    "स्वतंत्र ब्रोकर और रेफरर पारदर्शी डील ट्रैकिंग और सुरक्षित क्लाइंट पहचान के साथ मिलकर काम करते हैं।",
   "home.joinBroker": "ब्रोकर के रूप में जुड़ें",
   "home.cpBadge": "बिल्डर और चैनल पार्टनर",
   "home.cpHub": "बिल्डर और चैनल पार्टनर हब",
@@ -370,7 +370,7 @@ const GU: Record<TranslationKey, string> = {
   "home.brokerBadge": "બ્રોકર અને રેફરર",
   "home.brokerNetwork": "ઇન્ડિપેન્ડન્ટ બ્રોકર નેટવર્ક",
   "home.brokerDesc":
-    "સ્વતંત્ર બ્રોકર અને રેફરર નક્કી કરેલ બ્રોકરેજ હિસ્સા, Deal ID અને સુરક્ષિત ક્લાયન્ટ ઓળખ સાથે મળીને કામ કરે છે.",
+    "સ્વતંત્ર બ્રોકર અને રેફરર પારદર્શક ડીલ ટ્રેકિંગ અને સુરક્ષિત ક્લાયન્ટ ઓળખ સાથે મળીને કામ કરે છે.",
   "home.joinBroker": "બ્રોકર તરીકે જોડાઓ",
   "home.cpBadge": "બિલ્ડર અને ચેનલ પાર્ટનર",
   "home.cpHub": "બિલ્ડર અને ચેનલ પાર્ટનર હબ",
