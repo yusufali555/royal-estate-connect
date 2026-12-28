@@ -36,7 +36,7 @@ export default async function AdminApprovalsPage() {
     new Set((rows ?? []).map((r) => r.submitted_by).filter(Boolean))
   );
 
-  const [privRes, docsRes, submittersRes] =
+  const [privRes, docsRes, mediaRes, submittersRes] =
     supabase && propertyIds.length > 0
       ? await Promise.all([
           supabase
@@ -47,6 +47,11 @@ export default async function AdminApprovalsPage() {
             .from("property_documents")
             .select("id, property_id, file_name, storage_path")
             .in("property_id", propertyIds),
+          supabase
+            .from("property_media")
+            .select("id, property_id, public_url, storage_path, sort_order")
+            .in("property_id", propertyIds)
+            .order("sort_order", { ascending: true }),
           submitterIds.length > 0
             ? supabase
                 .from("profiles")
@@ -54,7 +59,7 @@ export default async function AdminApprovalsPage() {
                 .in("id", submitterIds)
             : Promise.resolve({ data: [] }),
         ])
-      : [{ data: [] }, { data: [] }, { data: [] }];
+      : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
 
   const privMap = new Map(
     (privRes.data ?? []).map((p) => [p.property_id, p])
@@ -68,6 +73,15 @@ export default async function AdminApprovalsPage() {
     arr.push({ id: d.id, file_name: d.file_name, storage_path: d.storage_path });
     docsMap.set(d.property_id, arr);
   }
+  const mediaMap = new Map<
+    string,
+    { id: string; public_url: string; storage_path: string; sort_order: number }[]
+  >();
+  for (const m of mediaRes.data ?? []) {
+    const arr = mediaMap.get(m.property_id) ?? [];
+    arr.push(m);
+    mediaMap.set(m.property_id, arr);
+  }
 
   const items: AdminSubmissionItem[] = (rows ?? []).map((r) => ({
     id: r.id,
@@ -80,6 +94,7 @@ export default async function AdminApprovalsPage() {
     property: Array.isArray(r.properties) ? r.properties[0] : r.properties,
     private_details: privMap.get(r.property_id) ?? null,
     documents: docsMap.get(r.property_id) ?? [],
+    media: mediaMap.get(r.property_id) ?? [],
   }));
 
   return (

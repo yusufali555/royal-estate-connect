@@ -2,7 +2,14 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, FileText, Lock, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  FileText,
+  Lock,
+  Trash2,
+  XCircle,
+} from "lucide-react";
 import { formatPrice } from "@/lib/format/currency";
 import type { LeakageFlag } from "@/lib/privacy/leakageCheck";
 import { Badge } from "@/components/ui/Badge";
@@ -49,6 +56,12 @@ export interface AdminSubmissionItem {
     file_name: string;
     storage_path: string;
   }[];
+  media: {
+    id: string;
+    public_url: string;
+    storage_path: string;
+    sort_order: number;
+  }[];
 }
 
 export function ApprovalsClient({ items }: { items: AdminSubmissionItem[] }) {
@@ -80,6 +93,30 @@ export function ApprovalsClient({ items }: { items: AdminSubmissionItem[] }) {
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update submission.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDeletePhoto(item: AdminSubmissionItem, mediaId: string) {
+    if (!item.property) return;
+    setError(null);
+    setBusyId(item.id);
+    try {
+      const res = await fetch("/api/admin/approvals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "delete_photo",
+          propertyId: item.property.id,
+          mediaId,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Could not delete photo.");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete photo.");
     } finally {
       setBusyId(null);
     }
@@ -211,6 +248,56 @@ export function ApprovalsClient({ items }: { items: AdminSubmissionItem[] }) {
                     <strong>Full Address:</strong>{" "}
                     {item.private_details.full_address || "Not provided"}
                   </p>
+                </div>
+              </div>
+            )}
+
+            {item.media && item.media.length > 0 && item.property && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Uploaded Photos ({item.media.length}) — Admin can delete flagged photos before approving
+                </p>
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:grid-cols-5">
+                  {item.media.map((photo, idx) => {
+                    const isFlagged = (item.leakage_flags ?? []).some(
+                      (f) => f.field === `photo_${idx + 1}`
+                    );
+                    return (
+                      <div
+                        key={photo.id}
+                        className={`overflow-hidden rounded-lg border bg-slate-50 ${
+                          isFlagged
+                            ? "border-red-400 ring-1 ring-red-300"
+                            : "border-slate-200"
+                        }`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={photo.public_url}
+                          alt={`Listing photo ${idx + 1}`}
+                          className="h-24 w-full object-cover"
+                        />
+                        <div className="flex items-center justify-between gap-1 px-2 py-1">
+                          <span
+                            className={`text-[10px] font-semibold ${
+                              isFlagged ? "text-red-700" : "text-slate-600"
+                            }`}
+                          >
+                            #{idx + 1} {isFlagged ? "(Flagged)" : ""}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={busyId === item.id}
+                            onClick={() => handleDeletePhoto(item, photo.id)}
+                            className="inline-flex cursor-pointer items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}

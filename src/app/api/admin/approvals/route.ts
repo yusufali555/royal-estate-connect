@@ -3,11 +3,17 @@ import { getCurrentUserContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
 interface ApprovalActionBody {
-  action: "approve" | "correction_required" | "reject" | "signed_doc_url";
+  action:
+    | "approve"
+    | "correction_required"
+    | "reject"
+    | "signed_doc_url"
+    | "delete_photo";
   propertyId?: string;
   submissionId?: string;
   adminNotes?: string;
   storagePath?: string;
+  mediaId?: string;
 }
 
 export async function POST(request: Request) {
@@ -22,6 +28,45 @@ export async function POST(request: Request) {
   }
 
   const body = (await request.json()) as ApprovalActionBody;
+
+  if (body.action === "delete_photo" && body.propertyId && body.mediaId) {
+    const { data: mediaRow } = await supabase
+      .from("property_media")
+      .select("id, storage_path")
+      .eq("id", body.mediaId)
+      .eq("property_id", body.propertyId)
+      .maybeSingle();
+
+    if (!mediaRow) {
+      return NextResponse.json({ error: "Photo not found." }, { status: 404 });
+    }
+
+    if (mediaRow.storage_path) {
+      await supabase.storage
+        .from("property-public-media")
+        .remove([mediaRow.storage_path]);
+    }
+
+    const { error: delErr } = await supabase
+      .from("property_media")
+      .delete()
+      .eq("id", mediaRow.id)
+      .eq("property_id", body.propertyId);
+
+    if (delErr) {
+      return NextResponse.json({ error: delErr.message }, { status: 400 });
+    }
+
+    await supabase.from("audit_logs").insert({
+      actor_id: ctx.userId,
+      action: "admin_deleted_flagged_photo",
+      entity_type: "property_media",
+      entity_id: mediaRow.id,
+      metadata: { property_id: body.propertyId },
+    });
+
+    return NextResponse.json({ deletedMediaId: mediaRow.id });
+  }
 
   if (body.action === "signed_doc_url" && body.storagePath) {
     const { data, error } = await supabase.storage
