@@ -12,7 +12,6 @@ import {
   Landmark,
   Lock,
   MapPin,
-  Search,
   ShieldCheck,
   Store,
   Trees,
@@ -27,6 +26,7 @@ import type { PublicProperty } from "@/types/database";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent } from "@/components/ui/Card";
 import { T } from "@/components/i18n/LanguageProvider";
+import { HomeSearchForm } from "@/components/home/HomeSearchForm";
 
 export const revalidate = 60;
 
@@ -85,7 +85,7 @@ export default async function HomePage() {
 
   return (
     <div>
-      {/* 1. Top Branding & Hero Section (Kept as-is) */}
+      {/* 1. Top Branding & Hero Section */}
       <section className="border-b border-slate-200 bg-gradient-to-b from-[#FAF9F6] to-white">
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
           <div className="grid items-center gap-10 lg:grid-cols-12">
@@ -93,11 +93,11 @@ export default async function HomePage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="bronze">
                   <MapPin className="h-3.5 w-3.5" />
-                  Ahmedabad, Gujarat
+                  <T k="hero.badgeLocation" />
                 </Badge>
                 <Badge variant="neutral">
                   <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
-                  Zero Public Contact Leakage
+                  <T k="hero.badgePrivacy" />
                 </Badge>
               </div>
 
@@ -114,33 +114,37 @@ export default async function HomePage() {
             <div className="lg:col-span-5">
               <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#9A7B4F]">
-                  How {brandConfig.name} Protects You
+                  <T k="hero.protectsTitle" />
                 </p>
                 <div className="mt-4 space-y-4">
                   {[
                     {
                       icon: Lock,
-                      title: "Private Owner & Broker Identity",
-                      desc: "Phone numbers, exact addresses, and documents stay hidden behind Admin verification.",
+                      titleKey: "hero.protect1Title" as const,
+                      descKey: "hero.protect1Desc" as const,
                     },
                     {
                       icon: CheckCircle2,
-                      title: "Every Listing Admin-Reviewed",
-                      desc: "Automated checks block contact leakage before any property goes live.",
+                      titleKey: "hero.protect2Title" as const,
+                      descKey: "hero.protect2Desc" as const,
                     },
                     {
                       icon: Handshake,
-                      title: "Structured Brokerage Network",
-                      desc: "Verified brokers and channel partners collaborate via documented Deal IDs.",
+                      titleKey: "hero.protect3Title" as const,
+                      descKey: "hero.protect3Desc" as const,
                     },
                   ].map((item) => (
-                    <div key={item.title} className="flex items-start gap-3">
+                    <div key={item.titleKey} className="flex items-start gap-3">
                       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white">
                         <item.icon className="h-4 w-4 text-[#D6B88C]" />
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-slate-900">{item.title}</p>
-                        <p className="text-xs leading-relaxed text-slate-500">{item.desc}</p>
+                        <p className="text-sm font-semibold text-slate-900">
+                          <T k={item.titleKey} />
+                        </p>
+                        <p className="text-xs leading-relaxed text-slate-500">
+                          <T k={item.descKey} />
+                        </p>
                       </div>
                     </div>
                   ))}
@@ -151,24 +155,26 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 2. Featured Listings (Live Approved Listings or Preview Examples) */}
+      {/* 2. Featured Listings */}
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#9A7B4F]">
-              Privacy-Protected Showcase
+              <T k="home.featuredEyebrow" />
             </p>
             <h2 className="mt-1 text-2xl font-bold text-slate-900">
               <T k="home.featuredTitle" />
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              {liveListings.length > 0
-                ? "Latest approved residential, commercial, and plot opportunities with owner privacy protected."
-                : "Sample public-safe cards showing how Juhapura, Sarkhej & Ahmedabad listings appear."}
+              {liveListings.length > 0 ? (
+                <T k="home.featuredLiveDesc" />
+              ) : (
+                <T k="home.featuredSampleDesc" />
+              )}
             </p>
           </div>
           <Link href="/buy" className="text-sm font-semibold text-slate-900 hover:underline">
-            View all properties &rarr;
+            <T k="home.viewAll" /> &rarr;
           </Link>
         </div>
 
@@ -190,7 +196,7 @@ export default async function HomePage() {
                     </div>
                     <div className="flex items-center gap-2 text-xs text-slate-300">
                       <Building2 className="h-4 w-4 text-[#9A7B4F]" />
-                      <span>Watermarked &amp; Privacy-Protected</span>
+                      <span><T k="home.watermarkedSlot" /></span>
                     </div>
                   </div>
                   <CardContent className="space-y-2.5 pt-5">
@@ -229,7 +235,7 @@ export default async function HomePage() {
                         href={`/properties/${item.id}`}
                         className="inline-flex w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
                       >
-                        View Property Details
+                        <T k="home.viewPropertyDetails" />
                       </Link>
                     </div>
                   </CardContent>
@@ -249,7 +255,7 @@ export default async function HomePage() {
                     </div>
                     <div className="flex items-center gap-2 text-xs text-slate-300">
                       <Building2 className="h-4 w-4 text-[#9A7B4F]" />
-                      <span>Watermarked Photography Slot</span>
+                      <span><T k="home.watermarkedSlot" /></span>
                     </div>
                   </div>
                   <CardContent className="space-y-2.5 pt-5">
@@ -267,7 +273,7 @@ export default async function HomePage() {
                         href="/buy"
                         className="inline-flex w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-50"
                       >
-                        Browse Approved Listings
+                        <T k="home.browseApproved" />
                       </Link>
                     </div>
                   </CardContent>
@@ -290,16 +296,18 @@ export default async function HomePage() {
           </div>
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-slate-700">
             <span>
-              <strong className="font-serif text-[#9A7B4F]">R</strong> &middot; Royal
+              <strong className="font-serif text-[#9A7B4F]">R</strong> &middot;{" "}
+              <T k="rex.royal" />
             </span>
             <span className="hidden text-slate-300 sm:inline">|</span>
             <span>
-              <strong className="font-serif text-[#9A7B4F]">E</strong> &middot; Estate
+              <strong className="font-serif text-[#9A7B4F]">E</strong> &middot;{" "}
+              <T k="rex.estate" />
             </span>
             <span className="hidden text-slate-300 sm:inline">|</span>
             <span>
-              <strong className="font-serif text-[#9A7B4F]">X</strong> &middot; Exchange,
-              Connections &amp; Opportunities
+              <strong className="font-serif text-[#9A7B4F]">X</strong> &middot;{" "}
+              <T k="rex.x" />
             </span>
           </div>
         </div>
@@ -310,61 +318,20 @@ export default async function HomePage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mb-4">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#9A7B4F]">
-              Search Inventory
+              <T k="home.searchEyebrow" />
             </p>
             <h2 className="mt-1 text-xl font-bold text-slate-900">
               <T k="home.searchHeading" />
             </h2>
           </div>
 
-          <form
-            action="/search"
-            method="GET"
-            className="grid gap-3 rounded-2xl border border-slate-200 bg-[#FAF9F6] p-3.5 shadow-[0_4px_20px_rgba(15,23,42,0.04)] sm:grid-cols-12"
-          >
-            <div className="sm:col-span-3">
-              <label htmlFor="category" className="sr-only">
-                Category
-              </label>
-              <select
-                id="category"
-                name="category"
-                className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-800 focus:border-slate-900 focus:outline-none"
-              >
-                <option value="buy">Buy Property</option>
-                <option value="rent">Rent Property</option>
-                <option value="commercial">Commercial</option>
-                <option value="land">Land &amp; Plots</option>
-                <option value="projects">New Projects</option>
-              </select>
-            </div>
-            <div className="relative sm:col-span-6">
-              <label htmlFor="q" className="sr-only">
-                Locality or City
-              </label>
-              <MapPin className="pointer-events-none absolute left-3.5 top-4 h-4 w-4 text-[#9A7B4F]" />
-              <input
-                id="q"
-                name="q"
-                type="text"
-                placeholder="Search locality or city (e.g., Juhapura)"
-                className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
-              />
-            </div>
-            <div className="sm:col-span-3">
-              <button
-                type="submit"
-                className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white transition hover:bg-slate-800"
-              >
-                <Search className="h-4 w-4" />
-                <T k="home.searchBtn" />
-              </button>
-            </div>
-          </form>
+          <HomeSearchForm />
 
           {/* Quick Locality Chips */}
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-slate-500">Quick search:</span>
+            <span className="text-xs font-medium text-slate-500">
+              <T k="home.quickSearch" />
+            </span>
             {QUICK_LOCALITY_CHIPS.map((loc) => (
               <Link
                 key={loc}
@@ -378,7 +345,7 @@ export default async function HomePage() {
               href="/search?q=Ahmedabad"
               className="rounded-full border border-[#9A7B4F]/40 bg-[#9A7B4F]/10 px-3 py-1 text-xs font-semibold text-[#7D613B] hover:bg-[#9A7B4F]/15"
             >
-              All Ahmedabad
+              <T k="home.allAhmedabad" />
             </Link>
           </div>
         </div>
@@ -389,14 +356,14 @@ export default async function HomePage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#9A7B4F]">
-              Browse by Category
+              <T k="home.segmentsEyebrow" />
             </p>
             <h2 className="mt-1 text-2xl font-bold text-slate-900">
               <T k="home.segmentsTitle" />
             </h2>
           </div>
           <Link href="/search" className="text-xs font-semibold text-slate-700 hover:underline">
-            Browse all listings &rarr;
+            <T k="home.browseAll" /> &rarr;
           </Link>
         </div>
 
@@ -405,24 +372,24 @@ export default async function HomePage() {
           {[
             {
               icon: KeyRound,
-              title: "For Sale",
-              desc: "Apartments, independent houses, villas, commercial units, and clear-title plots.",
+              titleKey: "home.forSale" as const,
+              descKey: "home.forSaleDesc" as const,
               href: "/buy",
             },
             {
               icon: Home,
-              title: "For Rent",
-              desc: "Residential homes, offices, shops, and warehouses with centrally coordinated visits.",
+              titleKey: "home.forRent" as const,
+              descKey: "home.forRentDesc" as const,
               href: "/rent",
             },
             {
               icon: Landmark,
-              title: "New Projects",
-              desc: "RERA-verified developer launches and approved builder inventory.",
+              titleKey: "home.newProjects" as const,
+              descKey: "home.newProjectsDesc" as const,
               href: "/projects",
             },
           ].map((cat) => (
-            <Link key={cat.title} href={cat.href} className="group">
+            <Link key={cat.titleKey} href={cat.href} className="group">
               <Card className="h-full transition duration-150 group-hover:border-slate-400 group-hover:shadow-md">
                 <CardContent className="flex items-start justify-between gap-4 pt-6">
                   <div className="space-y-2">
@@ -430,10 +397,10 @@ export default async function HomePage() {
                       <cat.icon className="h-4 w-4 text-[#D6B88C]" />
                     </div>
                     <h3 className="text-base font-semibold text-slate-900 group-hover:text-[#9A7B4F]">
-                      {cat.title}
+                      <T k={cat.titleKey} />
                     </h3>
                     <p className="text-sm leading-relaxed text-slate-500">
-                      {cat.desc}
+                      <T k={cat.descKey} />
                     </p>
                   </div>
                   <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-slate-900" />
@@ -448,51 +415,55 @@ export default async function HomePage() {
           {[
             {
               icon: Home,
-              label: "Residential",
-              sub: "Flats, Houses & Villas",
+              labelKey: "home.residential" as const,
+              subKey: "home.residentialSub" as const,
               href: "/search?category=residential",
             },
             {
               icon: Trees,
-              label: "Land & Plots",
-              sub: "NA Plots & Open Land",
+              labelKey: "home.landPlots" as const,
+              subKey: "home.landPlotsSub" as const,
               href: "/land-plots",
             },
             {
               icon: Store,
-              label: "Shops & Retail",
-              sub: "Showrooms & High-Street",
+              labelKey: "home.shopsRetail" as const,
+              subKey: "home.shopsRetailSub" as const,
               href: "/search?category=shops",
             },
             {
               icon: Briefcase,
-              label: "Offices",
-              sub: "Corporate & Commercial",
+              labelKey: "home.offices" as const,
+              subKey: "home.officesSub" as const,
               href: "/search?category=offices",
             },
             {
               icon: Warehouse,
-              label: "Warehouses",
-              sub: "Godowns & Logistics",
+              labelKey: "home.warehouses" as const,
+              subKey: "home.warehousesSub" as const,
               href: "/search?category=warehouses",
             },
             {
               icon: Factory,
-              label: "Industrial",
-              sub: "Sheds & Industrial Plots",
+              labelKey: "home.industrial" as const,
+              subKey: "home.industrialSub" as const,
               href: "/commercial",
             },
           ].map((item) => (
             <Link
-              key={item.label}
+              key={item.labelKey}
               href={item.href}
               className="group rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-slate-400 hover:shadow-sm"
             >
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-800 transition group-hover:bg-slate-900 group-hover:text-white">
                 <item.icon className="h-4 w-4" />
               </div>
-              <p className="mt-3 text-sm font-semibold text-slate-900">{item.label}</p>
-              <p className="mt-0.5 text-xs text-slate-500">{item.sub}</p>
+              <p className="mt-3 text-sm font-semibold text-slate-900">
+                <T k={item.labelKey} />
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                <T k={item.subKey} />
+              </p>
             </Link>
           ))}
         </div>
@@ -508,20 +479,20 @@ export default async function HomePage() {
                   <Handshake className="h-5 w-5 text-[#E5C99B]" />
                 </div>
                 <span className="rounded-full border border-[#E5C99B]/30 bg-white/10 px-3 py-1 text-xs font-semibold text-[#E5C99B]">
-                  Brokers &amp; Referrers
+                  <T k="home.brokerBadge" />
                 </span>
               </div>
-              <h2 className="text-xl font-bold text-white"><T k="home.brokerNetwork" /></h2>
+              <h2 className="text-xl font-bold text-white">
+                <T k="home.brokerNetwork" />
+              </h2>
               <p className="text-sm leading-relaxed text-slate-200">
-                Independent brokers and referrers collaborate securely on shared inventory
-                and buyer mandates with documented brokerage splits, Deal IDs, and
-                protected client identities.
+                <T k="home.brokerDesc" />
               </p>
               <Link
                 href="/register?role=broker"
                 className="inline-flex items-center gap-2 text-xs font-semibold text-[#E5C99B] hover:underline"
               >
-                Join as Independent Broker <ArrowRight className="h-3.5 w-3.5" />
+                <T k="home.joinBroker" /> <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           </div>
@@ -533,22 +504,20 @@ export default async function HomePage() {
                   <Building2 className="h-5 w-5 text-slate-900" />
                 </div>
                 <span className="rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-                  Builders &amp; Channel Partners
+                  <T k="home.cpBadge" />
                 </span>
               </div>
               <h2 className="text-xl font-bold text-slate-900">
                 <T k="home.cpHub" />
               </h2>
               <p className="text-sm leading-relaxed text-slate-600">
-                Developers publish RERA-verified projects, approved brochures, and official
-                channel partner commission terms. Authorized partners register leads and
-                track site visits centrally.
+                <T k="home.cpDesc" />
               </p>
               <Link
                 href="/register?role=channel_partner"
                 className="inline-flex items-center gap-2 text-xs font-semibold text-slate-900 hover:underline"
               >
-                Become a Channel Partner <ArrowRight className="h-3.5 w-3.5" />
+                <T k="home.becomeCp" /> <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </CardContent>
           </Card>
@@ -562,32 +531,36 @@ export default async function HomePage() {
             <T k="home.whyTitle" />
           </h2>
           <p className="mt-2 text-sm text-slate-600">
-            Built for serious transactions where privacy, verification, and accountability matter.
+            <T k="home.whySubtitle" />
           </p>
         </div>
         <div className="mt-8 grid gap-6 sm:grid-cols-3">
           {[
             {
               icon: Lock,
-              title: "Strict Identity & Address Privacy",
-              desc: "Owner names, phone numbers, exact addresses, and private documents are never exposed to public visitors.",
+              titleKey: "home.why1Title" as const,
+              descKey: "home.why1Desc" as const,
             },
             {
               icon: CheckCircle2,
-              title: "Admin-Verified Listings",
-              desc: "Every submission is reviewed before publishing, with automated checks against contact leakage.",
+              titleKey: "home.why2Title" as const,
+              descKey: "home.why2Desc" as const,
             },
             {
               icon: Users,
-              title: "Centralized Deal Governance",
-              desc: "Enquiries, buyer matching, site visits, and brokerage agreements are coordinated transparently.",
+              titleKey: "home.why3Title" as const,
+              descKey: "home.why3Desc" as const,
             },
           ].map((feat) => (
-            <Card key={feat.title}>
+            <Card key={feat.titleKey}>
               <CardContent className="space-y-2.5 pt-6">
                 <feat.icon className="h-5 w-5 text-[#9A7B4F]" />
-                <h3 className="text-base font-semibold text-slate-900">{feat.title}</h3>
-                <p className="text-sm text-slate-600">{feat.desc}</p>
+                <h3 className="text-base font-semibold text-slate-900">
+                  <T k={feat.titleKey} />
+                </h3>
+                <p className="text-sm text-slate-600">
+                  <T k={feat.descKey} />
+                </p>
               </CardContent>
             </Card>
           ))}
@@ -600,7 +573,7 @@ export default async function HomePage() {
               <T k="home.ctaListTitle" />
             </h3>
             <p className="text-sm text-slate-600">
-              List your property for free. Your contact details stay private while our team qualifies enquiries.
+              <T k="home.ctaListDesc" />
             </p>
             <Link
               href="/register?role=owner"
@@ -614,7 +587,7 @@ export default async function HomePage() {
               <T k="home.ctaReqTitle" />
             </h3>
             <p className="text-sm text-slate-600">
-              Share your budget, preferred locality, and requirements to get matched against verified inventory.
+              <T k="home.ctaReqDesc" />
             </p>
             <Link
               href="/register?role=buyer"

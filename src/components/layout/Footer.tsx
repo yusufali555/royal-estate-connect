@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { brandConfig } from "@/config/brand";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { T } from "@/components/i18n/LanguageProvider";
 
 export function Footer() {
   return (
@@ -11,49 +12,46 @@ export function Footer() {
           <div className="space-y-3">
             <BrandLogo variant="dark" showTagline={false} />
             <p className="text-xs leading-relaxed text-slate-400">
-              {brandConfig.tagline} Serving{" "}
-              <span className="text-slate-200">Ahmedabad &amp; Gujarat</span> with
-              centrally governed privacy, verified listings, and structured brokerage
-              collaboration.
+              <T k="footer.tagline" />
             </p>
           </div>
 
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
-              Marketplace
+              <T k="footer.marketplace" />
             </h3>
             <ul className="mt-3 space-y-2 text-sm">
-              <li><Link href="/buy" prefetch={false} className="hover:text-white">Buy Properties</Link></li>
-              <li><Link href="/rent" prefetch={false} className="hover:text-white">Rent Properties</Link></li>
-              <li><Link href="/commercial" prefetch={false} className="hover:text-white">Commercial</Link></li>
-              <li><Link href="/land-plots" prefetch={false} className="hover:text-white">Land &amp; Plots</Link></li>
-              <li><Link href="/projects" prefetch={false} className="hover:text-white">New Projects</Link></li>
+              <li><Link href="/buy" prefetch={false} className="hover:text-white"><T k="footer.buyProps" /></Link></li>
+              <li><Link href="/rent" prefetch={false} className="hover:text-white"><T k="footer.rentProps" /></Link></li>
+              <li><Link href="/commercial" prefetch={false} className="hover:text-white"><T k="nav.commercial" /></Link></li>
+              <li><Link href="/land-plots" prefetch={false} className="hover:text-white"><T k="nav.landPlots" /></Link></li>
+              <li><Link href="/projects" prefetch={false} className="hover:text-white"><T k="nav.projects" /></Link></li>
             </ul>
           </div>
 
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
-              Network &amp; Partners
+              <T k="footer.network" />
             </h3>
             <ul className="mt-3 space-y-2 text-sm">
-              <li><Link href="/register?role=owner" prefetch={false} className="hover:text-white">List Your Property</Link></li>
-              <li><Link href="/register?role=buyer" prefetch={false} className="hover:text-white">Submit Buyer Requirement</Link></li>
-              <li><Link href="/register?role=broker" prefetch={false} className="hover:text-white">Join as Broker</Link></li>
-              <li><Link href="/register?role=channel_partner" prefetch={false} className="hover:text-white">Become a Channel Partner</Link></li>
-              <li><Link href="/register?role=builder" prefetch={false} className="hover:text-white">Builder Onboarding</Link></li>
+              <li><Link href="/register?role=owner" prefetch={false} className="hover:text-white"><T k="home.ctaListBtn" /></Link></li>
+              <li><Link href="/register?role=buyer" prefetch={false} className="hover:text-white"><T k="home.ctaReqBtn" /></Link></li>
+              <li><Link href="/register?role=broker" prefetch={false} className="hover:text-white"><T k="home.joinBroker" /></Link></li>
+              <li><Link href="/register?role=channel_partner" prefetch={false} className="hover:text-white"><T k="home.becomeCp" /></Link></li>
+              <li><Link href="/register?role=builder" prefetch={false} className="hover:text-white"><T k="footer.builderOnboarding" /></Link></li>
             </ul>
           </div>
 
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
-              Company &amp; Governance
+              <T k="footer.company" />
             </h3>
             <ul className="mt-3 space-y-2 text-sm">
-              <li><Link href="/about" prefetch={false} className="hover:text-white">About Platform</Link></li>
-              <li><Link href="/how-it-works" prefetch={false} className="hover:text-white">How It Works</Link></li>
-              <li><Link href="/contact" prefetch={false} className="hover:text-white">Contact &amp; Support</Link></li>
-              <li><Link href="/privacy" prefetch={false} className="hover:text-white">Privacy Policy</Link></li>
-              <li><Link href="/terms" prefetch={false} className="hover:text-white">Terms &amp; Conditions</Link></li>
+              <li><Link href="/about" prefetch={false} className="hover:text-white"><T k="footer.about" /></Link></li>
+              <li><Link href="/how-it-works" prefetch={false} className="hover:text-white"><T k="nav.howItWorks" /></Link></li>
+              <li><Link href="/contact" prefetch={false} className="hover:text-white"><T k="footer.contact" /></Link></li>
+              <li><Link href="/privacy" prefetch={false} className="hover:text-white"><T k="footer.privacy" /></Link></li>
+              <li><Link href="/terms" prefetch={false} className="hover:text-white"><T k="footer.terms" /></Link></li>
             </ul>
           </div>
         </div>
