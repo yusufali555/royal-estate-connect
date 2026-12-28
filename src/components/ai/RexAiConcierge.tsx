@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import {
   Bot,
@@ -45,18 +45,23 @@ interface SpeechRecognitionAlternative {
 }
 interface SpeechRecognitionResult {
   0: SpeechRecognitionAlternative;
+  isFinal?: boolean;
 }
 interface SpeechRecognitionEvent extends Event {
   results: ArrayLike<SpeechRecognitionResult>;
 }
+interface SpeechRecognitionErrorEvent extends Event {
+  error?: string;
+}
 interface BrowserSpeechRecognition extends EventTarget {
   lang: string;
   interimResults: boolean;
+  continuous?: boolean;
   maxAlternatives: number;
   start: () => void;
   stop: () => void;
   onresult: ((e: SpeechRecognitionEvent) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((e: SpeechRecognitionErrorEvent) => void) | null;
   onend: (() => void) | null;
 }
 
@@ -68,6 +73,9 @@ export function RexAiConcierge() {
   const [listening, setListening] = useState(false);
   const [lastQuery, setLastQuery] = useState("");
   const [lastBudgetLabel, setLastBudgetLabel] = useState<string | null>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const transcriptRef = useRef("");
+  const submittedVoiceRef = useRef(false);
 
   // Lead / Visit capture state inside chat
   const [showLeadForm, setShowLeadForm] = useState(false);
@@ -94,57 +102,144 @@ export function RexAiConcierge() {
       ? messages
       : [{ id: "welcome", role: "assistant", text: greeting }];
 
+  function pushAssistantNotice(text: string) {
+    setMessages((prev) => [
+      ...(prev.length > 0
+        ? prev
+        : [{ id: "welcome", role: "assistant" as const, text: greeting }]),
+      {
+        id: nextMsgId("sys"),
+        role: "assistant",
+        text,
+      },
+    ]);
+  }
+
+  function getVoiceErrorText(code?: string): string {
+    if (code === "not-allowed" || code === "service-not-allowed") {
+      return lang === "hi"
+        ? "माइक की अनुमति बंद है — कृपया ब्राउज़र सेटिंग्स में Microphone Allow करें या कीबोर्ड का माइक उपयोग करें।"
+        : lang === "gu"
+          ? "માઇકની પરવાનગી બંધ છે — કૃપા કરીને બ્રાઉઝર સેટિંગ્સમાં Microphone Allow કરો અથવા કીબોર્ડનું માઇક વાપરો."
+          : lang === "hinglish"
+            ? "Mic permission blocked hai — browser settings mein Microphone Allow karein ya keyboard Mic use karein."
+            : "Microphone permission is blocked. Please allow microphone access in browser settings or use your keyboard Mic.";
+    }
+    if (code === "no-speech") {
+      return lang === "hi"
+        ? "कोई आवाज़ सुनाई नहीं दी — कृपया माइक दबाकर थोड़ा तेज़ और साफ़ बोलें।"
+        : lang === "gu"
+          ? "કોઈ અવાજ સંભળાયો નહીં — કૃપા કરીને માઇક દબાવીને સ્પષ્ટ બોલો."
+          : lang === "hinglish"
+            ? "Koi awaaz sunai nahi di — Mic dabakar thoda clear bolein."
+            : "No speech was detected. Please tap the mic and speak clearly.";
+    }
+    if (code === "audio-capture") {
+      return lang === "hi"
+        ? "इस डिवाइस में कोई सक्रिय माइक्रोफ़ोन नहीं मिला।"
+        : lang === "gu"
+          ? "આ ડિવાઇસમાં કોઈ માઇક્રોફોન મળ્યું નથી."
+          : lang === "hinglish"
+            ? "Is device mein koi active microphone nahi mila."
+            : "No active microphone was found on this device.";
+    }
+    return lang === "hi"
+      ? "इस ब्राउज़र में सीधा माइक काम नहीं कर रहा है — कृपया अपने कीबोर्ड का माइक उपयोग करें या टाइप करें।"
+      : lang === "gu"
+        ? "આ બ્રાઉઝરમાં સીધું માઇક કામ કરી રહ્યું નથી — કૃપા કરીને તમારા કીબોર્ડનું માઇક વાપરો અથવા ટાઇપ કરો."
+        : lang === "hinglish"
+          ? "Is browser mein direct mic kaam nahi kar raha — please apna keyboard Mic use karein ya type karein."
+          : "In-app voice mic is not working in this browser—please tap your keyboard Mic or type below.";
+  }
+
   function startVoiceInput() {
+    if (listening && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore stop errors
+      }
+      setListening(false);
+      return;
+    }
+
     const win = window as unknown as {
       SpeechRecognition?: new () => BrowserSpeechRecognition;
       webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
     };
     const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
     if (!SpeechRec) {
-      setMessages((prev) => [
-        ...(prev.length > 0
-          ? prev
-          : [{ id: "welcome", role: "assistant" as const, text: greeting }]),
-        {
-          id: nextMsgId("sys"),
-          role: "assistant",
-          text:
-            lang === "hi"
-              ? "इस ब्राउज़र में सीधा माइक उपलब्ध नहीं है — कृपया अपने कीबोर्ड का माइक उपयोग करें या टाइप करें।"
-              : lang === "gu"
-                ? "આ બ્રાઉઝરમાં સીધું માઇક ઉપલબ્ધ નથી — કૃપા કરીને તમારા કીબોર્ડનું માઇક વાપરો અથવા ટાઇપ કરો."
-                : lang === "hinglish"
-                  ? "Is browser mein direct mic available nahi hai — please apna keyboard Mic use karein ya type karein."
-                  : "In-app voice mic is unavailable on this browser—please tap your keyboard Mic or type below.",
-        },
-      ]);
+      pushAssistantNotice(getVoiceErrorText("unsupported"));
       return;
     }
 
     try {
       const rec = new SpeechRec();
+      recognitionRef.current = rec;
+      transcriptRef.current = "";
+      submittedVoiceRef.current = false;
+
       rec.lang =
         lang === "hi" || lang === "hinglish"
           ? "hi-IN"
           : lang === "gu"
             ? "gu-IN"
             : "en-IN";
-      rec.interimResults = false;
+      rec.interimResults = true;
+      rec.continuous = false;
       rec.maxAlternatives = 1;
       setListening(true);
 
       rec.onresult = (event) => {
-        const spoken = event.results?.[0]?.[0]?.transcript?.trim() || "";
-        if (spoken) {
-          setInput(spoken);
-          void sendQuery(spoken);
+        let combined = "";
+        let hasFinal = false;
+        for (let i = 0; i < event.results.length; i += 1) {
+          const res = event.results[i];
+          const part = res?.[0]?.transcript || "";
+          combined += part;
+          if (res?.isFinal) {
+            hasFinal = true;
+          }
+        }
+        const cleaned = combined.trim();
+        transcriptRef.current = cleaned;
+        if (cleaned) {
+          setInput(cleaned);
+        }
+        if (hasFinal && cleaned && !submittedVoiceRef.current) {
+          submittedVoiceRef.current = true;
+          try {
+            rec.stop();
+          } catch {
+            // ignore
+          }
+          void sendQuery(cleaned);
         }
       };
-      rec.onerror = () => setListening(false);
-      rec.onend = () => setListening(false);
+
+      rec.onerror = (event) => {
+        setListening(false);
+        recognitionRef.current = null;
+        if (event?.error && event.error !== "aborted") {
+          pushAssistantNotice(getVoiceErrorText(event.error));
+        }
+      };
+
+      rec.onend = () => {
+        setListening(false);
+        recognitionRef.current = null;
+        const leftover = transcriptRef.current.trim();
+        if (leftover && !submittedVoiceRef.current) {
+          submittedVoiceRef.current = true;
+          void sendQuery(leftover);
+        }
+      };
+
       rec.start();
     } catch {
       setListening(false);
+      recognitionRef.current = null;
+      pushAssistantNotice(getVoiceErrorText("unsupported"));
     }
   }
 
@@ -457,7 +552,11 @@ export function RexAiConcierge() {
             <button
               type="button"
               onClick={startVoiceInput}
-              aria-label={listening ? "Listening" : "Speak in English, Hindi, or Gujarati"}
+              aria-label={
+                listening
+                  ? "Stop listening"
+                  : "Speak in English, Hinglish, Hindi, or Gujarati"
+              }
               className={`inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition ${
                 listening
                   ? "border-rose-500 bg-rose-50 text-rose-600"
