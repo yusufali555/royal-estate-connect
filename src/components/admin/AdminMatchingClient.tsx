@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { Heart, MessageCircle, Sparkles } from "lucide-react";
+import { Bell, Building2, Check, Heart, MessageCircle, Sparkles } from "lucide-react";
 import { formatPrice } from "@/lib/format/currency";
-import type { MatchResult } from "@/lib/matching/scoreEngine";
+import type { BuilderProjectMatch, MatchResult } from "@/lib/matching/scoreEngine";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -29,10 +29,20 @@ export interface AdminRequirementRow {
   property_category: string;
   bedrooms: number | null;
   status: string;
+  customerId?: string;
   customerName?: string;
+  customerPhone?: string | null;
   customerContact?: string | null;
   likedProperties?: LikedPropertySummary[];
   suggestedMatches?: MatchResult[];
+  builderMatches?: BuilderProjectMatch[];
+}
+
+function toWaDigits(phone: string | null | undefined): string {
+  const digits = (phone || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.length === 10) return `91${digits}`;
+  return digits;
 }
 
 export function AdminMatchingClient({
@@ -48,7 +58,39 @@ export function AdminMatchingClient({
     }
     return initial;
   });
+  const [pushedKeys, setPushedKeys] = useState<Record<string, boolean>>({});
+  const [pushingKey, setPushingKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  async function pushToClient(params: {
+    pushKey: string;
+    customerId?: string;
+    requirementCode: string;
+    refCode: string;
+    locality: string;
+    city: string;
+    priceLabel: string;
+    kind: "property" | "builder_project";
+    propertyId?: string;
+  }) {
+    if (!params.customerId) return;
+    setError(null);
+    setPushingKey(params.pushKey);
+    try {
+      const res = await fetch("/api/admin/matching/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(params),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to push alert.");
+      setPushedKeys((prev) => ({ ...prev, [params.pushKey]: true }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to push to client.");
+    } finally {
+      setPushingKey(null);
+    }
+  }
 
   async function runMatch(req: AdminRequirementRow) {
     setError(null);
@@ -187,24 +229,183 @@ export function AdminMatchingClient({
                       No published properties scored 30+ for this requirement.
                     </p>
                   ) : (
-                    matches.map((m) => (
+                    matches.map((m) => {
+                      const pushKey = `${req.id}-prop-${m.propertyId}`;
+                      const priceLabel = formatPrice(m.askingPrice);
+                      const waDigits = toWaDigits(req.customerPhone);
+                      const waTeaser = encodeURIComponent(
+                        [
+                          `Hello ${req.customerName || ""},`,
+                          `We found a verified option matching your requirement (${req.requirement_code}):`,
+                          `📍 Locality: ${m.locality}, ${m.city}`,
+                          `💰 Price: ${priceLabel}`,
+                          `🔖 Ref Code: ${m.publicListingId}`,
+                          "",
+                          "Reply YES or book your priority site visit slot through REX:",
+                          "https://royalestateconnect.vercel.app/dashboard/site-visits",
+                        ].join("\n")
+                      );
+                      return (
+                        <div
+                          key={m.propertyId}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs"
+                        >
+                          <div>
+                            <span className="font-mono font-semibold text-slate-700">
+                              {m.publicListingId}
+                            </span>{" "}
+                            — <strong>{m.title}</strong> ({m.locality}, {m.city}) •{" "}
+                            {priceLabel}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant={m.score >= 70 ? "success" : "warning"}>
+                              Match Score: {m.score}/100
+                            </Badge>
+                            {req.customerId && (
+                              <button
+                                type="button"
+                                disabled={pushingKey === pushKey || pushedKeys[pushKey]}
+                                onClick={() =>
+                                  pushToClient({
+                                    pushKey,
+                                    customerId: req.customerId,
+                                    requirementCode: req.requirement_code,
+                                    refCode: m.publicListingId,
+                                    locality: m.locality,
+                                    city: m.city,
+                                    priceLabel,
+                                    kind: "property",
+                                    propertyId: m.propertyId,
+                                  })
+                                }
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-60"
+                              >
+                                {pushedKeys[pushKey] ? (
+                                  <>
+                                    <Check className="h-3 w-3 text-emerald-600" />
+                                    Pushed
+                                  </>
+                                ) : (
+                                  <>
+                                    <Bell className="h-3 w-3 text-[#9A7B4F]" />
+                                    Push Alert
+                                  </>
+                                )}
+                              </button>
+                            )}
+                            <a
+                              href={
+                                waDigits
+                                  ? `https://wa.me/${waDigits}?text=${waTeaser}`
+                                  : `https://wa.me/?text=${waTeaser}`
+                              }
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                            >
+                              <MessageCircle className="h-3 w-3" />
+                              Masked Teaser
+                            </a>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+
+              {/* THIRD: Builder & CP Inventory Suggestions (Masked Push) */}
+              {req.builderMatches && req.builderMatches.length > 0 && (
+                <div className="space-y-2 border-t border-slate-100 pt-3">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#7D613B]">
+                    <Building2 className="h-3.5 w-3.5 text-[#9A7B4F]" />
+                    Builder &amp; CP Project Matches ({req.builderMatches.length})
+                  </p>
+                  {req.builderMatches.map((bm) => {
+                    const pushKey = `${req.id}-prj-${bm.projectId}`;
+                    const priceLabel = bm.startingPrice
+                      ? `From ${formatPrice(bm.startingPrice)}`
+                      : bm.unitSummary;
+                    const waDigits = toWaDigits(req.customerPhone);
+                    const waTeaser = encodeURIComponent(
+                      [
+                        `Hello ${req.customerName || ""},`,
+                        `We have a verified new project option matching your requirement (${req.requirement_code}):`,
+                        `📍 Locality: ${bm.locality}, ${bm.city}`,
+                        `🏢 Specs: ${bm.unitSummary}`,
+                        bm.startingPrice
+                          ? `💰 Starting: ${formatPrice(bm.startingPrice)}`
+                          : null,
+                        `🔖 REX Ref: ${bm.projectCode}`,
+                        "",
+                        "Reply YES to book a guided priority site visit with REX (exact location shared upon visit confirmation):",
+                        "https://royalestateconnect.vercel.app/dashboard/site-visits",
+                      ]
+                        .filter(Boolean)
+                        .join("\n")
+                    );
+                    return (
                       <div
-                        key={m.propertyId}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs"
+                        key={bm.projectId}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#9A7B4F]/30 bg-[#FAF9F6] px-3.5 py-2.5 text-xs"
                       >
                         <div>
-                          <span className="font-mono font-semibold text-slate-700">
-                            {m.publicListingId}
+                          <span className="font-mono font-semibold text-slate-800">
+                            {bm.projectCode}
                           </span>{" "}
-                          — <strong>{m.title}</strong> ({m.locality}, {m.city}) •{" "}
-                          {formatPrice(m.askingPrice)}
+                          — <strong>{bm.projectName}</strong> ({bm.locality}) &bull;{" "}
+                          {priceLabel}
                         </div>
-                        <Badge variant={m.score >= 70 ? "success" : "warning"}>
-                          Match Score: {m.score}/100
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant="bronze">{bm.score}/100 Match</Badge>
+                          {req.customerId && (
+                            <button
+                              type="button"
+                              disabled={pushingKey === pushKey || pushedKeys[pushKey]}
+                              onClick={() =>
+                                pushToClient({
+                                  pushKey,
+                                  customerId: req.customerId,
+                                  requirementCode: req.requirement_code,
+                                  refCode: bm.projectCode,
+                                  locality: bm.locality,
+                                  city: bm.city,
+                                  priceLabel,
+                                  kind: "builder_project",
+                                })
+                              }
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-60"
+                            >
+                              {pushedKeys[pushKey] ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-600" />
+                                  Pushed
+                                </>
+                              ) : (
+                                <>
+                                  <Bell className="h-3 w-3 text-[#9A7B4F]" />
+                                  Push Masked Alert
+                                </>
+                              )}
+                            </button>
+                          )}
+                          <a
+                            href={
+                              waDigits
+                                ? `https://wa.me/${waDigits}?text=${waTeaser}`
+                                : `https://wa.me/?text=${waTeaser}`
+                            }
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-md bg-[#0F172A] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
+                          >
+                            <MessageCircle className="h-3 w-3 text-[#E5C99B]" />
+                            Masked WhatsApp Teaser
+                          </a>
+                        </div>
                       </div>
-                    ))
-                  )}
+                    );
+                  })}
                 </div>
               )}
             </CardContent>

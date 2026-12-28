@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { PUBLIC_PROPERTY_SELECT } from "@/lib/privacy/sanitize";
 import {
   calculatePropertyMatchScore,
+  matchBuilderProjects,
+  type BuilderProjectCandidate,
   type MatchableRequirement,
 } from "@/lib/matching/scoreEngine";
 import type { PublicProperty } from "@/types/database";
@@ -29,7 +31,7 @@ export default async function AdminMatchingPage() {
   if (!ctx.isInternalStaff) redirect("/dashboard");
 
   const supabase = await createClient();
-  const [buyerRes, tenantRes, propsRes, savedRes] = supabase
+  const [buyerRes, tenantRes, propsRes, savedRes, builderProjRes] = supabase
     ? await Promise.all([
         supabase
           .from("buyer_requirements")
@@ -51,8 +53,13 @@ export default async function AdminMatchingPage() {
           .from("saved_properties")
           .select("user_id, property_id, requirement_code, created_at")
           .order("created_at", { ascending: false }),
+        supabase
+          .from("builder_projects")
+          .select("id, project_code, project_name, city, locality, description, specifications")
+          .in("status", ["published", "approved"])
+          .limit(50),
       ])
-    : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
+    : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }];
 
   const publishedProps = (propsRes.data ?? []) as PublicProperty[];
   const propMap = new Map(publishedProps.map((p) => [p.id, p]));
@@ -95,6 +102,8 @@ export default async function AdminMatchingPage() {
     likedByUser.set(s.user_id, arr);
   }
 
+  const builderProjects = (builderProjRes.data ?? []) as BuilderProjectCandidate[];
+
   const requirements: AdminRequirementRow[] = rawRequirements.map((req) => {
     const expectedIntent = req.type === "tenant" ? "rent" : "sale";
     const suggestedMatches = publishedProps
@@ -104,14 +113,22 @@ export default async function AdminMatchingPage() {
       .sort((a, b) => b.score - a.score)
       .slice(0, 5);
 
+    const builderMatches =
+      req.type === "buyer"
+        ? matchBuilderProjects(req as MatchableRequirement, builderProjects)
+        : [];
+
     const cust = customerMap.get(req.user_id);
 
     return {
       ...req,
+      customerId: req.user_id,
       customerName: cust?.full_name || "Customer",
+      customerPhone: cust?.phone || null,
       customerContact: cust?.phone || cust?.email || null,
       likedProperties: likedByUser.get(req.user_id) ?? [],
       suggestedMatches,
+      builderMatches,
     };
   });
 

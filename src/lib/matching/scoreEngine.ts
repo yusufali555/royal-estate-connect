@@ -97,3 +97,80 @@ export function calculatePropertyMatchScore(
     breakdown: { location, budget, category, bedrooms, area, furnishing },
   };
 }
+
+export interface BuilderProjectCandidate {
+  id: string;
+  project_code: string;
+  project_name: string;
+  city: string;
+  locality: string;
+  description: string;
+  specifications: Record<string, unknown> | null;
+}
+
+export interface BuilderProjectMatch {
+  projectId: string;
+  projectCode: string;
+  projectName: string;
+  city: string;
+  locality: string;
+  startingPrice: number | null;
+  unitSummary: string;
+  score: number;
+}
+
+export function matchBuilderProjects(
+  req: MatchableRequirement,
+  projects: BuilderProjectCandidate[]
+): BuilderProjectMatch[] {
+  const reqCity = req.preferred_city.trim().toLowerCase();
+  const reqLocality = (req.preferred_locality ?? "").trim().toLowerCase();
+  const reqCatWords = req.property_category.replace(/_/g, " ").toLowerCase().split(" ");
+
+  return projects
+    .map((proj) => {
+      const specs = proj.specifications ?? {};
+      const startingRaw =
+        Number(specs.starting_price ?? specs.min_price ?? specs.price ?? 0) || null;
+      const unitSummary =
+        (typeof specs.unit_types === "string" && specs.unit_types) ||
+        (typeof specs.configurations === "string" && specs.configurations) ||
+        "New Developer Inventory";
+
+      let score = 0;
+      if (proj.city.trim().toLowerCase() === reqCity) {
+        score += 35;
+      }
+      if (reqLocality && proj.locality.trim().toLowerCase().includes(reqLocality)) {
+        score += 35;
+      } else if (proj.city.trim().toLowerCase() === reqCity) {
+        score += 10;
+      }
+
+      if (startingRaw && req.budget_max > 0) {
+        if (startingRaw <= req.budget_max) score += 20;
+        else if (startingRaw <= req.budget_max * 1.15) score += 10;
+      } else {
+        score += 10;
+      }
+
+      const haystack = `${proj.description} ${unitSummary}`.toLowerCase();
+      if (reqCatWords.some((w) => w.length > 2 && haystack.includes(w))) {
+        score += 10;
+      }
+
+      return {
+        projectId: proj.id,
+        projectCode: proj.project_code,
+        projectName: proj.project_name,
+        city: proj.city,
+        locality: proj.locality,
+        startingPrice: startingRaw,
+        unitSummary,
+        score,
+      };
+    })
+    .filter((m) => m.score >= 35)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 4);
+}
