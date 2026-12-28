@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 import { getCurrentUserContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import {
   MyPropertiesClient,
   type MySubmissionItem,
@@ -44,24 +44,31 @@ export default async function MyPropertiesPage() {
     })
     .filter((id): id is string => Boolean(id));
 
-  const statsClient = createAdminClient() ?? supabase;
-  const [savesRes, enquiriesRes, visitsRes] =
-    statsClient && propIds.length > 0
-      ? await Promise.all([
-          statsClient
-            .from("saved_properties")
-            .select("property_id")
-            .in("property_id", propIds),
-          statsClient
-            .from("enquiries")
-            .select("property_id")
-            .in("property_id", propIds),
-          statsClient
-            .from("site_visits")
-            .select("property_id")
-            .in("property_id", propIds),
-        ])
-      : [{ data: [] }, { data: [] }, { data: [] }];
+  const statsClient = tryCreateAdminClient() ?? supabase;
+  let savesRes: { data: { property_id: string | null }[] | null } = { data: [] };
+  let enquiriesRes: { data: { property_id: string | null }[] | null } = { data: [] };
+  let visitsRes: { data: { property_id: string | null }[] | null } = { data: [] };
+
+  if (statsClient && propIds.length > 0) {
+    try {
+      [savesRes, enquiriesRes, visitsRes] = await Promise.all([
+        statsClient
+          .from("saved_properties")
+          .select("property_id")
+          .in("property_id", propIds),
+        statsClient
+          .from("enquiries")
+          .select("property_id")
+          .in("property_id", propIds),
+        statsClient
+          .from("site_visits")
+          .select("property_id")
+          .in("property_id", propIds),
+      ]);
+    } catch {
+      // Non-blocking fallback if stats query is restricted
+    }
+  }
 
   const countByProp = (rows: { property_id: string | null }[] | null | undefined) => {
     const map = new Map<string, number>();

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { PUBLIC_PROPERTY_SELECT } from "@/lib/privacy/sanitize";
 import {
   calculatePropertyMatchScore,
@@ -114,7 +114,7 @@ export async function POST(request: Request) {
   });
 
   // Notify approved brokers in-app so they can submit matching properties without scrolling
-  const adminClient = createAdminClient();
+  const adminClient = tryCreateAdminClient();
   if (adminClient) {
     try {
       const { data: brokerRoles } = await adminClient
@@ -136,7 +136,7 @@ export async function POST(request: Request) {
             event_type: "new_requirement",
             title: `New ${body.requirementType === "tenant" ? "Tenant" : "Buyer"} Requirement (${data.requirement_code})`,
             message: `Looking in ${area} • Max budget ₹${Number(body.budgetMax).toLocaleString("en-IN")}. Have a matching property? Submit it now.`,
-            action_url: "/dashboard/properties/submit",
+            link_url: "/dashboard/properties/submit",
           }))
         );
       }
