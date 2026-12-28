@@ -11,6 +11,8 @@ import {
   MicOff,
   Send,
   Sparkles,
+  Square,
+  Volume2,
   X,
 } from "lucide-react";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
@@ -71,6 +73,7 @@ export function RexAiConcierge() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [lastQuery, setLastQuery] = useState("");
   const [lastBudgetLabel, setLastBudgetLabel] = useState<string | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
@@ -101,6 +104,51 @@ export function RexAiConcierge() {
     messages.length > 0
       ? messages
       : [{ id: "welcome", role: "assistant", text: greeting }];
+
+  function stopSpeaking() {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingId(null);
+  }
+
+  function toggleSpeakMessage(msg: ChatMessage) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      return;
+    }
+    if (speakingId === msg.id) {
+      stopSpeaking();
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(msg.text);
+    const targetLang =
+      lang === "hi" || lang === "hinglish"
+        ? "hi-IN"
+        : lang === "gu"
+          ? "gu-IN"
+          : "en-IN";
+    utterance.lang = targetLang;
+    utterance.rate = 0.92;
+    utterance.pitch = 1;
+
+    const voices = window.speechSynthesis.getVoices();
+    const matchedVoice =
+      voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase()) ||
+      voices.find((v) =>
+        v.lang.toLowerCase().startsWith(targetLang.split("-")[0].toLowerCase())
+      );
+    if (matchedVoice) {
+      utterance.voice = matchedVoice;
+    }
+
+    utterance.onend = () => setSpeakingId((cur) => (cur === msg.id ? null : cur));
+    utterance.onerror = () => setSpeakingId((cur) => (cur === msg.id ? null : cur));
+
+    setSpeakingId(msg.id);
+    window.speechSynthesis.speak(utterance);
+  }
 
   function pushAssistantNotice(text: string) {
     setMessages((prev) => [
@@ -365,7 +413,7 @@ export function RexAiConcierge() {
       {open && (
         <div
           role="dialog"
-          aria-label="REX AI Concierge"
+          aria-label="REX AI"
           className="fixed bottom-16 right-3 left-3 z-50 mx-auto flex max-h-[78vh] max-w-sm flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:left-auto sm:right-4 lg:bottom-5"
         >
           {/* Header */}
@@ -373,7 +421,7 @@ export function RexAiConcierge() {
             <div className="flex items-center gap-2">
               <Bot className="h-4 w-4 text-[#E5C99B]" />
               <div>
-                <p className="text-xs font-bold">REX AI Concierge</p>
+                <p className="text-xs font-bold">REX AI</p>
                 <p className="text-[10px] text-slate-300">
                   Voice &amp; Chat &bull; Privacy Protected
                 </p>
@@ -381,7 +429,10 @@ export function RexAiConcierge() {
             </div>
             <button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                stopSpeaking();
+                setOpen(false);
+              }}
               aria-label="Close REX AI"
               className="rounded-lg p-1 text-slate-300 hover:bg-white/10 hover:text-white"
             >
@@ -407,6 +458,47 @@ export function RexAiConcierge() {
                 >
                   {msg.text}
                 </div>
+
+                {msg.role === "assistant" && (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => toggleSpeakMessage(msg)}
+                      aria-label={speakingId === msg.id ? "Stop audio" : "Listen to REX AI"}
+                      className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-medium transition ${
+                        speakingId === msg.id
+                          ? "border-[#9A7B4F] bg-[#9A7B4F]/10 text-[#7A5E35]"
+                          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
+                      }`}
+                    >
+                      {speakingId === msg.id ? (
+                        <>
+                          <Square className="h-2.5 w-2.5 fill-current" />
+                          <span>
+                            {lang === "hi"
+                              ? "रोकें"
+                              : lang === "gu"
+                                ? "રોકો"
+                                : "Stop"}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Volume2 className="h-3 w-3" />
+                          <span>
+                            {lang === "hi"
+                              ? "सुनें"
+                              : lang === "gu"
+                                ? "સાંભળો"
+                                : lang === "hinglish"
+                                  ? "Sunein"
+                                  : "Listen"}
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
 
                 {msg.suggestedAction === "list_property" && (
                   <div>
