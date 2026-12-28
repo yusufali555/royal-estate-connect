@@ -126,7 +126,7 @@ export async function POST(request: Request) {
       .eq("property_id", body.propertyId);
   }
 
-  await supabase
+  const { data: updatedSub } = await supabase
     .from("property_submissions")
     .update({
       status: nextStatus,
@@ -134,7 +134,33 @@ export async function POST(request: Request) {
       reviewed_by: ctx.userId,
       reviewed_at: new Date().toISOString(),
     })
-    .eq("id", body.submissionId);
+    .eq("id", body.submissionId)
+    .select("submitted_by, submission_code")
+    .single();
+
+  if (updatedSub?.submitted_by) {
+    const reasonText = body.adminNotes?.trim()
+      ? ` Reason: ${body.adminNotes.trim()}`
+      : "";
+    const title =
+      body.action === "approve"
+        ? `Listing Approved (${updatedSub.submission_code})`
+        : body.action === "correction_required"
+          ? `Action Needed on Listing (${updatedSub.submission_code})`
+          : `Listing Unlisted / Rejected (${updatedSub.submission_code})`;
+    const message =
+      body.action === "approve"
+        ? "Your property listing is now approved and Admin Verified."
+        : `Please review your listing and update/replace any flagged photos or details.${reasonText}`;
+
+    await supabase.from("notifications").insert({
+      user_id: updatedSub.submitted_by,
+      event_type: `listing_${nextStatus}`,
+      title,
+      message,
+      link_url: "/dashboard/properties",
+    });
+  }
 
   await supabase.from("audit_logs").insert({
     actor_id: ctx.userId,

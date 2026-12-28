@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import type { LeakageFlag } from "@/lib/privacy/leakageCheck";
 
 interface ManagePropertyBody {
   propertyId: string;
@@ -9,9 +10,14 @@ interface ManagePropertyBody {
     | "resume"
     | "mark_sold"
     | "mark_rented"
-    | "delete_photo";
+    | "delete_photo"
+    | "add_photo"
+    | "resubmit";
   askingPrice?: number;
   mediaId?: string;
+  storagePath?: string;
+  publicUrl?: string;
+  photoFlags?: LeakageFlag[];
 }
 
 export async function POST(request: Request) {
@@ -90,6 +96,115 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ deletedMediaId: mediaRow.id });
+  }
+
+  if (body.action === "add_photo") {
+    if (!body.storagePath || !body.publicUrl) {
+      return NextResponse.json(
+        { error: "storagePath and publicUrl are required." },
+        { status: 400 }
+      );
+    }
+
+    const { count } = await supabase
+      .from("property_media")
+      .select("id", { count: "exact", head: true })
+      .eq("property_id", prop.id);
+
+    const hasPhotoFlags = Array.isArray(body.photoFlags) && body.photoFlags.length > 0;
+    const isApprovedPhoto = prop.status === "published" && !hasPhotoFlags;
+
+    const { data: insertedMedia, error: insErr } = await supabase
+      .from("property_media")
+      .insert({
+        property_id: prop.id,
+        media_type: "photo",
+        storage_path: body.storagePath,
+        public_url: body.publicUrl,
+        is_watermarked: true,
+        sort_order: count ?? 0,
+        is_approved: isApprovedPhoto,
+        uploaded_by: user.id,
+      })
+      .select("id")
+      .single();
+
+    if (insErr || !insertedMedia) {
+      return NextResponse.json(
+        { error: insErr?.message || "Failed to save photo." },
+        { status: 400 }
+      );
+    }
+
+    if (hasPhotoFlags) {
+      const { data: subRow } = await supabase
+        .from("property_submissions")
+        .select("leakage_flags")
+        .eq("property_id", prop.id)
+        .maybeSingle();
+
+      const prevFlags = Array.isArray(subRow?.leakage_flags)
+        ? (subRow.leakage_flags as LeakageFlag[])
+        : [];
+
+      await supabase
+        .from("properties")
+        .update({ status: "submitted", updated_by: user.id })
+        .eq("id", prop.id);
+
+      await supabase
+        .from("property_submissions")
+        .update({
+          status: "submitted",
+          leakage_flags: [...prevFlags, ...(body.photoFlags ?? [])],
+        })
+        .eq("property_id", prop.id);
+    }
+
+    await supabase.from("audit_logs").insert({
+      actor_id: user.id,
+      action: "property_photo_added",
+      entity_type: "property_media",
+      entity_id: insertedMedia.id,
+      metadata: {
+        property_id: prop.id,
+        flagged: hasPhotoFlags,
+      },
+    });
+
+    return NextResponse.json({
+      mediaId: insertedMedia.id,
+      flagged: hasPhotoFlags,
+    });
+  }
+
+  if (body.action === "resubmit") {
+    if (prop.status !== "correction_required" && prop.status !== "rejected") {
+      return NextResponse.json(
+        { error: "Only listings needing correction or rejected can be resubmitted." },
+        { status: 400 }
+      );
+    }
+
+    await supabase
+      .from("properties")
+      .update({ status: "submitted", updated_by: user.id })
+      .eq("id", prop.id);
+
+    await supabase
+      .from("property_submissions")
+      .update({ status: "submitted" })
+      .eq("property_id", prop.id);
+
+    await supabase.from("audit_logs").insert({
+      actor_id: user.id,
+      action: "property_resubmitted",
+      entity_type: "properties",
+      entity_id: prop.id,
+      metadata: {},
+    });
+
+    return NextResponse.json({ status: "submitted" });
   }
 
   if (body.action === "update_price") {

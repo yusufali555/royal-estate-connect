@@ -8,12 +8,25 @@ import {
   CalendarClock,
   CheckCircle2,
   Heart,
+  ImagePlus,
   Inbox,
   PauseCircle,
   Pencil,
   PlayCircle,
+  RefreshCw,
   Trash2,
 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { watermarkAndCompressImage } from "@/lib/privacy/watermark";
+import { scanPhotoForLeakage } from "@/lib/privacy/photoScan";
+
+function createPhotoStoragePath(userId: string): string {
+  const unique =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now()}`;
+  return `${userId}/${unique}.jpg`;
+}
 import { formatPrice } from "@/lib/format/currency";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -57,7 +70,8 @@ export function MyPropertiesClient({ items }: { items: MySubmissionItem[] }) {
       | "resume"
       | "mark_sold"
       | "mark_rented"
-      | "delete_photo",
+      | "delete_photo"
+      | "resubmit",
     askingPrice?: number,
     mediaId?: string
   ) {
@@ -75,6 +89,60 @@ export function MyPropertiesClient({ items }: { items: MySubmissionItem[] }) {
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update property.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleAddPhoto(
+    propertyId: string,
+    nextPhotoIndex: number,
+    file: File | undefined
+  ) {
+    if (!file) return;
+    if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
+      setError("Please choose an image file under 5MB.");
+      return;
+    }
+
+    setError(null);
+    setBusyId(propertyId);
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("Please sign in to upload photos.");
+
+      const photoFlags = await scanPhotoForLeakage(file, nextPhotoIndex);
+      const watermarkedBlob = await watermarkAndCompressImage(file);
+      const path = createPhotoStoragePath(user.id);
+
+      const { error: upErr } = await supabase.storage
+        .from("property-public-media")
+        .upload(path, watermarkedBlob, { contentType: "image/jpeg" });
+      if (upErr) throw new Error(`Photo upload failed: ${upErr.message}`);
+
+      const { data: pubData } = supabase.storage
+        .from("property-public-media")
+        .getPublicUrl(path);
+
+      const res = await fetch("/api/properties/manage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          propertyId,
+          action: "add_photo",
+          storagePath: path,
+          publicUrl: pubData.publicUrl,
+          photoFlags,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to save photo.");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Photo upload failed.");
     } finally {
       setBusyId(null);
     }
@@ -175,19 +243,51 @@ export function MyPropertiesClient({ items }: { items: MySubmissionItem[] }) {
                 )}
               </div>
 
-              {/* Uploaded Photos (Owner can delete any photo showing numbers) */}
-              {prop.photos && prop.photos.length > 0 && (
-                <div className="space-y-2 border-t border-slate-100 pt-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                      Uploaded Photos ({prop.photos.length})
-                    </p>
+              {/* Uploaded Photos (Lister can add replacement photos or delete flagged ones) */}
+              <div className="space-y-2 border-t border-slate-100 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Uploaded Photos ({prop.photos?.length ?? 0})
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
                     {sub.flaggedPhotoFields && sub.flaggedPhotoFields.length > 0 && (
                       <Badge variant="warning">
-                        Contact/number detected in {sub.flaggedPhotoFields.join(", ")} — delete flagged photo if needed
+                        Number detected in {sub.flaggedPhotoFields.join(", ")}
                       </Badge>
                     )}
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 hover:bg-slate-50">
+                      <ImagePlus className="h-3.5 w-3.5 text-[#9A7B4F]" />
+                      {isBusy ? "Uploading..." : "Add Photo"}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={isBusy}
+                        className="sr-only"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          void handleAddPhoto(
+                            prop.id,
+                            prop.photos?.length ?? 0,
+                            file
+                          );
+                        }}
+                      />
+                    </label>
+                    {(currentStatus === "correction_required" ||
+                      currentStatus === "rejected") && (
+                      <Button
+                        size="sm"
+                        isLoading={isBusy}
+                        leftIcon={<RefreshCw className="h-3 w-3" />}
+                        onClick={() => runAction(prop.id, "resubmit")}
+                      >
+                        Resubmit for Review
+                      </Button>
+                    )}
                   </div>
+                </div>
+                {prop.photos && prop.photos.length > 0 && (
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:grid-cols-5">
                     {prop.photos.map((photo, idx) => {
                       const isFlagged = sub.flaggedPhotoFields?.includes(
@@ -227,8 +327,8 @@ export function MyPropertiesClient({ items }: { items: MySubmissionItem[] }) {
                       );
                     })}
                   </div>
-                </div>
-              )}
+                )}
+              </div>
 
               {/* Action Bar: Edit Price, Pause/Resume, Mark Sold/Rented */}
               <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
