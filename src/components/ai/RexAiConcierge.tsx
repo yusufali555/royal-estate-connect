@@ -74,6 +74,8 @@ export function RexAiConcierge() {
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [showMicHelp, setShowMicHelp] = useState(false);
+  const [micPlatform, setMicPlatform] = useState<"ios" | "android" | "desktop">("desktop");
   const [lastQuery, setLastQuery] = useState("");
   const [lastBudgetLabel, setLastBudgetLabel] = useState<string | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
@@ -200,7 +202,15 @@ export function RexAiConcierge() {
           : "In-app voice mic is not working in this browser—please tap your keyboard Mic or type below.";
   }
 
-  function startVoiceInput() {
+  function detectPlatform(): "ios" | "android" | "desktop" {
+    if (typeof navigator === "undefined") return "desktop";
+    const ua = navigator.userAgent || "";
+    if (/iPhone|iPad|iPod/i.test(ua)) return "ios";
+    if (/Android/i.test(ua)) return "android";
+    return "desktop";
+  }
+
+  async function startVoiceInput() {
     if (listening && recognitionRef.current) {
       try {
         recognitionRef.current.stop();
@@ -219,6 +229,26 @@ export function RexAiConcierge() {
     if (!SpeechRec) {
       pushAssistantNotice(getVoiceErrorText("unsupported"));
       return;
+    }
+
+    // Request mic permission upfront so undecided browsers show the native Allow popup,
+    // and denied browsers immediately trigger our step-by-step Enable Mic help card.
+    if (navigator.mediaDevices?.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((track) => track.stop());
+        setShowMicHelp(false);
+      } catch (err) {
+        const errName = err instanceof Error ? err.name : "";
+        if (errName === "NotFoundError" || errName === "DevicesNotFoundError") {
+          pushAssistantNotice(getVoiceErrorText("audio-capture"));
+          return;
+        }
+        setMicPlatform(detectPlatform());
+        setShowMicHelp(true);
+        pushAssistantNotice(getVoiceErrorText("not-allowed"));
+        return;
+      }
     }
 
     try {
@@ -268,6 +298,10 @@ export function RexAiConcierge() {
       rec.onerror = (event) => {
         setListening(false);
         recognitionRef.current = null;
+        if (event?.error === "not-allowed" || event?.error === "service-not-allowed") {
+          setMicPlatform(detectPlatform());
+          setShowMicHelp(true);
+        }
         if (event?.error && event.error !== "aborted") {
           pushAssistantNotice(getVoiceErrorText(event.error));
         }
@@ -571,6 +605,71 @@ export function RexAiConcierge() {
 
             {loading && (
               <p className="text-[11px] italic text-slate-500">Thinking...</p>
+            )}
+
+            {showMicHelp && (
+              <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/90 p-3 text-xs text-slate-800">
+                <p className="font-semibold text-amber-950">
+                  {lang === "hi"
+                    ? "माइक अनुमति कैसे चालू करें:"
+                    : lang === "gu"
+                      ? "માઇક પરવાનગી કેવી રીતે ચાલુ કરવી:"
+                      : lang === "hinglish"
+                        ? "Mic Permission Kaise On Karein:"
+                        : "How to Enable Microphone:"}
+                </p>
+                <p className="text-[11px] leading-relaxed text-slate-700">
+                  {micPlatform === "ios"
+                    ? lang === "hi"
+                      ? "ऊपर Address Bar में aA या 🔒 पर टैप करें → Website Settings → Microphone → Allow चुनें।"
+                      : lang === "gu"
+                        ? "ઉપર Address Bar માં aA અથવા 🔒 પર ટૅપ કરો → Website Settings → Microphone → Allow પસંદ કરો."
+                        : lang === "hinglish"
+                          ? "Upar Address Bar mein aA ya 🔒 par tap karein → Website Settings → Microphone → Allow select karein."
+                          : "Tap aA or 🔒 in the top address bar → Website Settings → Microphone → Allow."
+                    : micPlatform === "android"
+                      ? lang === "hi"
+                        ? "ऊपर URL के पास 🔒 / Tune आइकन दबाएं → Permissions → Microphone → Allow करें (या Phone Settings → Apps → Permissions)।"
+                        : lang === "gu"
+                          ? "ઉપર URL પાસે 🔒 / Tune આઇકન દબાવો → Permissions → Microphone → Allow કરો."
+                          : lang === "hinglish"
+                            ? "Upar URL ke paas 🔒 / Tune icon dabayein → Permissions → Microphone → Allow karein (ya Phone Settings → Apps → Permissions)."
+                            : "Tap the 🔒 / tune icon next to the URL → Permissions → Microphone → Allow (or Phone Settings → Apps → Permissions)."
+                      : lang === "hi"
+                        ? "ऊपर Address Bar में 🔒 / Tune आइकन पर क्लिक करें → Microphone चालू करें → पेज रीलोड करें।"
+                        : lang === "gu"
+                          ? "ઉપર Address Bar માં 🔒 / Tune આઇકન પર ક્લિક કરો → Microphone ચાલુ કરો → પેજ રીલોડ કરો."
+                          : lang === "hinglish"
+                            ? "Upar Address Bar mein 🔒 / Tune icon par click karein → Microphone ON karein → Page reload karein."
+                            : "Click the 🔒 / tune icon in the top address bar → Turn Microphone ON → Reload."}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void startVoiceInput()}
+                    className="cursor-pointer rounded-lg bg-[#0F172A] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
+                  >
+                    {lang === "hi"
+                      ? "फिर से माइक आज़माएं"
+                      : lang === "gu"
+                        ? "ફરીથી માઇક અજમાવો"
+                        : lang === "hinglish"
+                          ? "Try Mic Again"
+                          : "Try Mic Again"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowMicHelp(false)}
+                    className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    {lang === "hi"
+                      ? "बंद करें"
+                      : lang === "gu"
+                        ? "બંધ કરો"
+                        : "Dismiss"}
+                  </button>
+                </div>
+              </div>
             )}
 
             {/* Quick starter chips */}
