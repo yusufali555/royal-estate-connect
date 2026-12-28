@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { detectContactLeakage, type LeakageFlag } from "@/lib/privacy/leakageCheck";
+import {
+  sanitizePropertyText,
+  type LeakageFlag,
+} from "@/lib/privacy/leakageCheck";
 import { toApproxCoordinate } from "@/lib/privacy/sanitize";
 
 interface SubmitBody {
@@ -100,9 +103,18 @@ export async function POST(request: Request) {
       ? "Broker / Referrer (Commission Eligible)"
       : "Property Owner (No Commission)";
 
-  const textLeakageFlags = detectContactLeakage({
+  const sanitizedText = sanitizePropertyText({
     title: body.title,
     description: body.description,
+    meta: {
+      category: body.category,
+      intent: body.intent,
+      city: body.city.trim(),
+      locality: body.locality.trim(),
+      bedrooms: body.bedrooms ?? null,
+      carpetAreaSqft: body.carpetAreaSqft ?? null,
+      plotAreaSqYd: body.plotAreaSqYd ?? null,
+    },
   });
 
   const safePhotoFlags: LeakageFlag[] = Array.isArray(body.photoFlags)
@@ -117,10 +129,11 @@ export async function POST(request: Request) {
         .slice(0, 20)
     : [];
 
-  const leakageFlags = [...textLeakageFlags, ...safePhotoFlags];
+  const leakageFlags = [...sanitizedText.removedFlags, ...safePhotoFlags];
 
+  // Auto-publish unless a PHOTO was flagged (text contact info is auto-cleaned above)
   const isCleanForAutoPublish =
-    leakageFlags.length === 0 && Number(body.askingPrice) >= 1000;
+    safePhotoFlags.length === 0 && Number(body.askingPrice) >= 1000;
   const initialStatus = isCleanForAutoPublish ? "published" : "submitted";
   const publishedAt = isCleanForAutoPublish ? new Date().toISOString() : null;
 
@@ -159,8 +172,8 @@ export async function POST(request: Request) {
     .insert({
       category: body.category,
       intent: body.intent,
-      title: body.title.trim(),
-      description: body.description.trim(),
+      title: sanitizedText.title,
+      description: sanitizedText.description,
       asking_price: body.askingPrice,
       is_negotiable: Boolean(body.isNegotiable),
       bedrooms: body.bedrooms ?? null,
@@ -253,7 +266,9 @@ export async function POST(request: Request) {
       leakage_flags: leakageFlags,
       admin_notes: [
         isCleanForAutoPublish
-          ? "Auto-published (passed automated privacy check). Pending Admin Verified badge."
+          ? sanitizedText.wasSanitized
+            ? "Auto-sanitized contact info from text and auto-published cleanly."
+            : "Auto-published (passed automated privacy check). Pending Admin Verified badge."
           : null,
         softDuplicateNote,
       ]

@@ -105,3 +105,110 @@ export function detectContactLeakage(
 
   return flags;
 }
+
+export interface SanitizeFallbackMeta {
+  category: string;
+  intent: "sale" | "rent";
+  city: string;
+  locality: string;
+  bedrooms?: number | null;
+  carpetAreaSqft?: number | null;
+  plotAreaSqYd?: number | null;
+}
+
+function stripContactPhrases(input: string, flags: LeakageFlag[]): string {
+  let out = normalizeUnicodeDigits(input);
+
+  for (const f of flags) {
+    if (f.match) {
+      out = out.split(f.match).join(" ");
+    }
+  }
+
+  // Strip dangling contact lead-in phrases left behind after removing the number/link
+  out = out
+    .replace(
+      /\b(?:call|contact|whatsapp|ping|reach|mob(?:ile)?|phone|ph|wp|dm)\s*(?:me|us|on|at|:|-)*\s*(?=[.,;!?]|\s|$)/gi,
+      " "
+    )
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([.,;!?])/g, "$1")
+    .replace(/^[.,;:\-\s]+|[.,;:\-\s]+$/g, "")
+    .trim();
+
+  return out;
+}
+
+/**
+ * Automatically strips detected phone numbers, emails, WhatsApp/social links
+ * from title & description, and falls back to a clean system-generated
+ * summary from property specs so listings stay live instead of being rejected.
+ */
+export function sanitizePropertyText(input: {
+  title: string;
+  description: string;
+  meta: SanitizeFallbackMeta;
+}): {
+  title: string;
+  description: string;
+  wasSanitized: boolean;
+  removedFlags: LeakageFlag[];
+} {
+  const flags = detectContactLeakage({
+    title: input.title,
+    description: input.description,
+  });
+
+  if (flags.length === 0) {
+    return {
+      title: input.title.trim(),
+      description: input.description.trim(),
+      wasSanitized: false,
+      removedFlags: [],
+    };
+  }
+
+  const titleFlags = flags.filter((f) => f.field === "title");
+  const descFlags = flags.filter((f) => f.field === "description");
+
+  const catLabel = input.meta.category
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+  const bhkPrefix =
+    input.meta.bedrooms && input.meta.bedrooms > 0
+      ? `${input.meta.bedrooms} BHK `
+      : "";
+  const intentLabel = input.meta.intent === "rent" ? "Rent" : "Sale";
+  const areaLabel = input.meta.carpetAreaSqft
+    ? ` (${input.meta.carpetAreaSqft} sq.ft.)`
+    : input.meta.plotAreaSqYd
+      ? ` (${input.meta.plotAreaSqYd} sq.yd.)`
+      : "";
+
+  let nextTitle =
+    titleFlags.length > 0
+      ? stripContactPhrases(input.title, titleFlags)
+      : input.title.trim();
+
+  if (nextTitle.length < 5) {
+    nextTitle = `${bhkPrefix}${catLabel} for ${intentLabel} in ${input.meta.locality}`;
+  }
+
+  let nextDesc =
+    descFlags.length > 0
+      ? stripContactPhrases(input.description, descFlags)
+      : input.description.trim();
+
+  if (nextDesc.length < 20) {
+    nextDesc = `${bhkPrefix}${catLabel} available for ${intentLabel.toLowerCase()} in ${input.meta.locality}, ${input.meta.city}${areaLabel}. All enquiries and site visits are coordinated through Royal Estate Connect.`;
+  } else if (descFlags.length > 0) {
+    nextDesc = `${nextDesc}. Enquiries and site visits are coordinated through Royal Estate Connect.`;
+  }
+
+  return {
+    title: nextTitle,
+    description: nextDesc,
+    wasSanitized: true,
+    removedFlags: flags,
+  };
+}

@@ -1,6 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { detectContactLeakage } from "../src/lib/privacy/leakageCheck.ts";
+import {
+  detectContactLeakage,
+  sanitizePropertyText,
+} from "../src/lib/privacy/leakageCheck.ts";
 import {
   PUBLIC_PROPERTY_SELECT,
   toApproxCoordinate,
@@ -49,6 +52,40 @@ describe("Privacy & Anti-Leakage Controls", () => {
     });
     assert.ok(emailFlags.some((f) => f.type === "email_address"));
     assert.ok(emailFlags.some((f) => f.type === "social_or_external_link"));
+  });
+
+  it("auto-sanitizes leaked phone numbers and generates system fallback description", () => {
+    const partial = sanitizePropertyText({
+      title: "3BHK Flat Call 9876543210",
+      description: "Spacious corner flat in Juhapura. Call 9*8*7*6*5*4*3*2*1*0 for visit",
+      meta: {
+        category: "residential_apartment",
+        intent: "sale",
+        city: "Ahmedabad",
+        locality: "Juhapura",
+        bedrooms: 3,
+      },
+    });
+    assert.equal(partial.wasSanitized, true);
+    assert.equal(detectContactLeakage({ title: partial.title, description: partial.description }).length, 0);
+    assert.ok(partial.description.includes("Spacious corner flat in Juhapura"));
+
+    const onlyPhone = sanitizePropertyText({
+      title: "9876543210",
+      description: "Call 9876543210 wa.me/919876543210",
+      meta: {
+        category: "residential_apartment",
+        intent: "sale",
+        city: "Ahmedabad",
+        locality: "Juhapura",
+        bedrooms: 3,
+        carpetAreaSqft: 1420,
+      },
+    });
+    assert.equal(onlyPhone.wasSanitized, true);
+    assert.ok(onlyPhone.title.includes("3 BHK"));
+    assert.ok(onlyPhone.description.includes("Juhapura, Ahmedabad"));
+    assert.ok(onlyPhone.description.includes("1420 sq.ft."));
   });
 
   it("rounds exact GPS coordinates to 2 decimal places", () => {
