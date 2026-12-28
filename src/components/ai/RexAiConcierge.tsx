@@ -1,0 +1,486 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import {
+  Bot,
+  CalendarClock,
+  CheckCircle2,
+  ExternalLink,
+  Mic,
+  MicOff,
+  Send,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { useLanguage } from "@/components/i18n/LanguageProvider";
+import { formatPrice } from "@/lib/format/currency";
+
+let msgSeq = 0;
+function nextMsgId(prefix: string): string {
+  msgSeq += 1;
+  return `${prefix}-${msgSeq}`;
+}
+
+interface MatchCard {
+  id: string;
+  public_listing_id: string;
+  title: string;
+  locality: string;
+  city: string;
+  asking_price: number;
+  intent: "sale" | "rent";
+}
+
+interface ChatMessage {
+  id: string;
+  role: "assistant" | "user";
+  text: string;
+  matches?: MatchCard[];
+  suggestedAction?: "capture_lead" | "list_property" | "join_broker" | null;
+}
+
+interface SpeechRecognitionAlternative {
+  transcript: string;
+}
+interface SpeechRecognitionResult {
+  0: SpeechRecognitionAlternative;
+}
+interface SpeechRecognitionEvent extends Event {
+  results: ArrayLike<SpeechRecognitionResult>;
+}
+interface BrowserSpeechRecognition extends EventTarget {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  start: () => void;
+  stop: () => void;
+  onresult: ((e: SpeechRecognitionEvent) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+}
+
+export function RexAiConcierge() {
+  const { lang } = useLanguage();
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [lastQuery, setLastQuery] = useState("");
+  const [lastBudgetLabel, setLastBudgetLabel] = useState<string | null>(null);
+
+  // Lead / Visit capture state inside chat
+  const [showLeadForm, setShowLeadForm] = useState(false);
+  const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(null);
+  const [leadName, setLeadName] = useState("");
+  const [leadPhone, setLeadPhone] = useState("");
+  const [visitTime, setVisitTime] = useState("");
+  const [savingLead, setSavingLead] = useState(false);
+  const [leadSavedCode, setLeadSavedCode] = useState<string | null>(null);
+
+  const greeting =
+    lang === "hi"
+      ? "नमस्ते! मैं REX AI हूँ। बोलें या लिखें कि आपको किस इलाके और बजट में कौन-सी प्रॉपर्टी चाहिए।"
+      : lang === "gu"
+        ? "નમસ્તે! હું REX AI છું. બોલો અથવા લખો કે તમને કયા વિસ્તાર અને બજેટમાં કેવી પ્રોપર્ટી જોઈએ છે."
+        : "Hi! I am REX AI. Speak or type what property, locality, and budget you are looking for.";
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+
+  const displayedMessages: ChatMessage[] =
+    messages.length > 0
+      ? messages
+      : [{ id: "welcome", role: "assistant", text: greeting }];
+
+  function startVoiceInput() {
+    const win = window as unknown as {
+      SpeechRecognition?: new () => BrowserSpeechRecognition;
+      webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setMessages((prev) => [
+        ...(prev.length > 0
+          ? prev
+          : [{ id: "welcome", role: "assistant" as const, text: greeting }]),
+        {
+          id: nextMsgId("sys"),
+          role: "assistant",
+          text:
+            lang === "hi"
+              ? "इस ब्राउज़र में सीधा माइक उपलब्ध नहीं है — कृपया अपने कीबोर्ड का माइक उपयोग करें या टाइप करें।"
+              : lang === "gu"
+                ? "આ બ્રાઉઝરમાં સીધું માઇક ઉપલબ્ધ નથી — કૃપા કરીને તમારા કીબોર્ડનું માઇક વાપરો અથવા ટાઇપ કરો."
+                : "In-app voice mic is unavailable on this browser—please tap your keyboard Mic or type below.",
+        },
+      ]);
+      return;
+    }
+
+    try {
+      const rec = new SpeechRec();
+      rec.lang = lang === "hi" ? "hi-IN" : lang === "gu" ? "gu-IN" : "en-IN";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      setListening(true);
+
+      rec.onresult = (event) => {
+        const spoken = event.results?.[0]?.[0]?.transcript?.trim() || "";
+        if (spoken) {
+          setInput(spoken);
+          void sendQuery(spoken);
+        }
+      };
+      rec.onerror = () => setListening(false);
+      rec.onend = () => setListening(false);
+      rec.start();
+    } catch {
+      setListening(false);
+    }
+  }
+
+  async function sendQuery(customText?: string) {
+    const text = (customText ?? input).trim();
+    if (!text || loading) return;
+
+    const userMsg: ChatMessage = {
+      id: nextMsgId("u"),
+      role: "user",
+      text,
+    };
+
+    const base =
+      messages.length > 0
+        ? messages
+        : [{ id: "welcome", role: "assistant" as const, text: greeting }];
+    setMessages([...base, userMsg]);
+    setInput("");
+    setLastQuery(text);
+    setLeadSavedCode(null);
+    setLoading(true);
+
+    try {
+      const res = await fetch("/api/ai/concierge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text, lang }),
+      });
+      const data = await res.json();
+      if (data?.parsed?.budgetLabel) {
+        setLastBudgetLabel(data.parsed.budgetLabel);
+      }
+      if (data?.suggestedAction === "capture_lead") {
+        setShowLeadForm(true);
+      }
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: nextMsgId("a"),
+          role: "assistant",
+          text: data.reply || "How else can I help?",
+          matches: Array.isArray(data.matches) ? data.matches : [],
+          suggestedAction: data.suggestedAction ?? null,
+        },
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: nextMsgId("err"),
+          role: "assistant",
+          text: "Could not reach REX AI right now. Please try again.",
+        },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSaveLead(e: React.FormEvent) {
+    e.preventDefault();
+    if (!leadName.trim() || !leadPhone.trim()) return;
+    setSavingLead(true);
+    try {
+      const res = await fetch("/api/ai/concierge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lang,
+          leadCapture: {
+            name: leadName.trim(),
+            phone: leadPhone.trim(),
+            propertyId: selectedPropertyId,
+            budgetLabel: lastBudgetLabel,
+            requirementSummary: lastQuery || "Property enquiry via REX AI Concierge",
+            preferredVisitTime: visitTime.trim() || null,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.enquiryCode) {
+        setLeadSavedCode(data.enquiryCode);
+        setShowLeadForm(false);
+        setSelectedPropertyId(null);
+        setLeadName("");
+        setLeadPhone("");
+        setVisitTime("");
+        setMessages((prev) => [
+          ...prev,
+          { id: nextMsgId("saved"), role: "assistant", text: data.reply },
+        ]);
+      }
+    } finally {
+      setSavingLead(false);
+    }
+  }
+
+  const starterChips =
+    lang === "hi"
+      ? ["जुहापुरा में 3BHK 65 लाख", "सरखेज में दुकान किराए पर", "प्रॉपर्टी बेचनी है"]
+      : lang === "gu"
+        ? ["જુહાપુરામાં 3BHK 65 લાખ", "સરખેજમાં દુકાન ભાડે", "પ્રોપર્ટી વેચવી છે"]
+        : ["3BHK in Juhapura 65 lakh", "Shop on rent in Sarkhej", "List my property"];
+
+  return (
+    <>
+      {!open && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Open REX AI Assistant"
+          className="fixed bottom-16 right-4 z-40 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#0F172A] px-4 py-2.5 text-xs font-semibold text-white shadow-lg ring-1 ring-[#9A7B4F]/40 transition hover:bg-slate-800 lg:bottom-5"
+        >
+          <Sparkles className="h-4 w-4 text-[#E5C99B]" />
+          <span>REX AI</span>
+        </button>
+      )}
+
+      {open && (
+        <div
+          role="dialog"
+          aria-label="REX AI Concierge"
+          className="fixed bottom-16 right-3 left-3 z-50 mx-auto flex max-h-[78vh] max-w-sm flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:left-auto sm:right-4 lg:bottom-5"
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between bg-[#0F172A] px-4 py-3 text-white">
+            <div className="flex items-center gap-2">
+              <Bot className="h-4 w-4 text-[#E5C99B]" />
+              <div>
+                <p className="text-xs font-bold">REX AI Concierge</p>
+                <p className="text-[10px] text-slate-300">
+                  Voice &amp; Chat &bull; Privacy Protected
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Close REX AI"
+              className="rounded-lg p-1 text-slate-300 hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Messages */}
+          <div className="flex-1 space-y-3 overflow-y-auto bg-[#FAF9F6] p-3.5">
+            {displayedMessages.map((msg) => (
+              <div
+                key={msg.id}
+                className={`space-y-2 ${
+                  msg.role === "user" ? "text-right" : "text-left"
+                }`}
+              >
+                <div
+                  className={`inline-block max-w-[88%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
+                    msg.role === "user"
+                      ? "bg-[#0F172A] text-white"
+                      : "border border-slate-200 bg-white text-slate-800 shadow-2xs"
+                  }`}
+                >
+                  {msg.text}
+                </div>
+
+                {msg.suggestedAction === "list_property" && (
+                  <div>
+                    <Link
+                      href="/register?role=owner"
+                      onClick={() => setOpen(false)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#0F172A] px-3 py-1.5 text-[11px] font-semibold text-white"
+                    >
+                      List Property Free <ExternalLink className="h-3 w-3" />
+                    </Link>
+                  </div>
+                )}
+
+                {msg.suggestedAction === "join_broker" && (
+                  <div>
+                    <Link
+                      href="/register?role=broker"
+                      onClick={() => setOpen(false)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#0F172A] px-3 py-1.5 text-[11px] font-semibold text-white"
+                    >
+                      Join as Referrer / Broker <ExternalLink className="h-3 w-3" />
+                    </Link>
+                  </div>
+                )}
+
+                {msg.matches && msg.matches.length > 0 && (
+                  <div className="space-y-1.5 pt-1 text-left">
+                    {msg.matches.map((m) => (
+                      <div
+                        key={m.id}
+                        className="rounded-xl border border-slate-200 bg-white p-2.5 text-xs shadow-2xs"
+                      >
+                        <p className="font-mono text-[10px] font-semibold text-[#9A7B4F]">
+                          {m.public_listing_id}
+                        </p>
+                        <p className="font-semibold text-slate-900">{m.title}</p>
+                        <p className="text-[11px] text-slate-500">
+                          {m.locality}, {m.city} &bull;{" "}
+                          <strong className="text-slate-900">
+                            {formatPrice(m.asking_price)}
+                            {m.intent === "rent" ? "/mo" : ""}
+                          </strong>
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          <Link
+                            href={`/properties/${m.id}`}
+                            onClick={() => setOpen(false)}
+                            className="rounded-md border border-slate-300 px-2 py-1 text-[10px] font-semibold text-slate-800 hover:bg-slate-50"
+                          >
+                            View
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedPropertyId(m.id);
+                              setShowLeadForm(true);
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-emerald-700"
+                          >
+                            <CalendarClock className="h-3 w-3" />
+                            Book Visit
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+
+            {loading && (
+              <p className="text-[11px] italic text-slate-500">Thinking...</p>
+            )}
+
+            {/* Quick starter chips */}
+            {messages.length === 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {starterChips.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => void sendQuery(chip)}
+                    className="cursor-pointer rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-[#9A7B4F]"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Lead / Site Visit Capture Form */}
+            {showLeadForm && !leadSavedCode && (
+              <form
+                onSubmit={handleSaveLead}
+                className="space-y-2 rounded-xl border border-emerald-200 bg-white p-3 text-xs"
+              >
+                <p className="font-semibold text-slate-900">
+                  Save Requirement / Book Visit
+                </p>
+                <input
+                  type="text"
+                  required
+                  value={leadName}
+                  onChange={(e) => setLeadName(e.target.value)}
+                  placeholder="Your Name"
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-emerald-600 focus:outline-none"
+                />
+                <input
+                  type="tel"
+                  required
+                  value={leadPhone}
+                  onChange={(e) => setLeadPhone(e.target.value)}
+                  placeholder="Mobile Number"
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-emerald-600 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={visitTime}
+                  onChange={(e) => setVisitTime(e.target.value)}
+                  placeholder="Preferred Visit Time (optional)"
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-emerald-600 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={savingLead}
+                  className="inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {savingLead ? "Saving..." : "Submit to REX Team"}
+                </button>
+              </form>
+            )}
+          </div>
+
+          {/* Input Bar with Voice Mic */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void sendQuery();
+            }}
+            className="flex items-center gap-1.5 border-t border-slate-200 bg-white p-2.5"
+          >
+            <button
+              type="button"
+              onClick={startVoiceInput}
+              aria-label={listening ? "Listening" : "Speak in English, Hindi, or Gujarati"}
+              className={`inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition ${
+                listening
+                  ? "border-rose-500 bg-rose-50 text-rose-600"
+                  : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </button>
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={
+                listening
+                  ? "Listening..."
+                  : lang === "hi"
+                    ? "लिखें या माइक दबाएं..."
+                    : lang === "gu"
+                      ? "લખો અથવા માઇક દબાવો..."
+                      : "Ask or tap Mic..."
+              }
+              className="h-9 flex-1 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 focus:border-[#9A7B4F] focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={loading || !input.trim()}
+              aria-label="Send message"
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[#0F172A] text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              <Send className="h-3.5 w-3.5" />
+            </button>
+          </form>
+        </div>
+      )}
+    </>
+  );
+}

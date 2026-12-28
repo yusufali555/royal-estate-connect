@@ -1,0 +1,258 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { PUBLIC_PROPERTY_SELECT } from "@/lib/privacy/sanitize";
+import { formatPrice } from "@/lib/format/currency";
+import { parseConciergeQuery } from "@/lib/ai/concierge";
+import type { PublicProperty } from "@/types/database";
+
+interface ConciergeBody {
+  message?: string;
+  lang?: "en" | "hi" | "gu";
+  leadCapture?: {
+    name: string;
+    phone: string;
+    propertyId?: string | null;
+    budgetLabel?: string | null;
+    requirementSummary: string;
+    preferredVisitTime?: string | null;
+  };
+}
+
+async function generateGeminiReply(params: {
+  userMessage: string;
+  lang: "en" | "hi" | "gu";
+  matches: PublicProperty[];
+}): Promise<string | null> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return null;
+
+  const langName =
+    params.lang === "hi" ? "Hindi" : params.lang === "gu" ? "Gujarati" : "English";
+
+  const publicSummary =
+    params.matches.length > 0
+      ? params.matches
+          .map(
+            (m) =>
+              `- ${m.public_listing_id}: ${m.title} (${m.locality}, ${m.city}) — ${formatPrice(m.asking_price)}${m.intent === "rent" ? "/mo" : ""}`
+          )
+          .join("\n")
+      : "No exact public listings matched.";
+
+  const prompt = [
+    `You are REX Concierge for Royal Estate Connect (Ahmedabad & Gujarat real estate).`,
+    `Reply concisely in ${langName} (2-3 short sentences max).`,
+    `STRICT RULES:`,
+    `1. NEVER share any phone numbers, owner names, builder names, or exact addresses.`,
+    `2. NEVER quote or guess average locality prices or market rates.`,
+    `3. Only mention the matched public listings below if present, and invite the user to share their name & phone below to book a visit or save their requirement.`,
+    `User said: "${params.userMessage}"`,
+    `Matched public listings:\n${publicSummary}`,
+  ].join("\n");
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 6000);
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+        }),
+      }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      candidates?: { content?: { parts?: { text?: string }[] } }[];
+    };
+    const text = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    return text || null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function POST(request: Request) {
+  const supabase = await createClient();
+  if (!supabase) {
+    return NextResponse.json({ error: "Database unavailable." }, { status: 503 });
+  }
+
+  const body = (await request.json()) as ConciergeBody;
+  const lang = body.lang === "hi" || body.lang === "gu" ? body.lang : "en";
+
+  // 1. Lead / Requirement / Site Visit Capture -> saved directly into /admin/enquiries
+  if (body.leadCapture) {
+    const name = body.leadCapture.name?.trim();
+    const phone = body.leadCapture.phone?.trim();
+    if (!name || !phone || phone.replace(/\D/g, "").length < 8) {
+      return NextResponse.json(
+        { error: "Please enter a valid name and mobile number." },
+        { status: 400 }
+      );
+    }
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    const fullMessage = [
+      "[REX AI Concierge Lead]",
+      `Requirement: ${body.leadCapture.requirementSummary}`,
+      body.leadCapture.preferredVisitTime
+        ? `Preferred Visit / Follow-up: ${body.leadCapture.preferredVisitTime}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" | ");
+
+    const { data: enq, error } = await supabase
+      .from("enquiries")
+      .insert({
+        property_id: body.leadCapture.propertyId || null,
+        user_id: user?.id ?? null,
+        visitor_name: name,
+        visitor_phone: phone,
+        budget: body.leadCapture.budgetLabel || null,
+        message: fullMessage,
+        preferred_contact_time: body.leadCapture.preferredVisitTime || null,
+        status: "new",
+      })
+      .select("id, enquiry_code")
+      .single();
+
+    if (error || !enq) {
+      return NextResponse.json(
+        { error: error?.message || "Could not save your request." },
+        { status: 400 }
+      );
+    }
+
+    const confirmation =
+      lang === "hi"
+        ? `धन्यवाद ${name}! आपका अनुरोध (${enq.enquiry_code}) सेव हो गया है। हमारी टीम जल्द ही आपसे संपर्क करेगी।`
+        : lang === "gu"
+          ? `આભાર ${name}! તમારી વિનંતી (${enq.enquiry_code}) સેવ થઈ ગઈ છે. અમારી ટીમ ટૂંક સમયમાં તમારો સંપર્ક કરશે.`
+          : `Thank you ${name}! Your requirement (${enq.enquiry_code}) is saved. Our team will coordinate with you shortly.`;
+
+    return NextResponse.json({
+      enquiryCode: enq.enquiry_code,
+      reply: confirmation,
+    });
+  }
+
+  // 2. Chat / Voice Search Query
+  const userMessage = body.message?.trim() || "";
+  if (!userMessage) {
+    return NextResponse.json({ error: "Message is required." }, { status: 400 });
+  }
+
+  const parsed = parseConciergeQuery(userMessage);
+
+  if (parsed.isListingIntent) {
+    const reply =
+      lang === "hi"
+        ? "आप अपनी प्रॉपर्टी मुफ़्त में लिस्ट कर सकते हैं — आपका फ़ोन नंबर पूरी तरह गुप्त रहेगा और केवल गंभीर खरीदारों की विज़िट तय की जाएगी।"
+        : lang === "gu"
+          ? "તમે તમારી પ્રોપર્ટી મફતમાં લિસ્ટ કરી શકો છો — તમારો ફોન નંબર સંપૂર્ણપણે ખાનગી રહેશે અને ફક્ત ગંભીર વિઝિટ જ ગોઠવાશે."
+          : "You can list your property for free with zero spam calls—your personal number stays hidden and only screened visits are scheduled.";
+
+    return NextResponse.json({
+      reply,
+      matches: [],
+      parsed,
+      suggestedAction: "list_property",
+    });
+  }
+
+  if (parsed.isBrokerIntent) {
+    const reply =
+      lang === "hi"
+        ? "आप बिना RERA या मालिक का फ़ोन नंबर डाले 2 मिनट में प्रॉपर्टी या लीड डालकर साइड इनकम कमा सकते हैं।"
+        : lang === "gu"
+          ? "તમે RERA કે માલિકનો નંબર આપ્યા વગર 2 મિનિટમાં પ્રોપર્ટી કે લીડ ઉમેરીને સાઇડ ઇન્કમ કમાઈ શકો છો."
+          : "Anyone can join as a Broker/Referrer in 30 seconds—no RERA or owner phone required—and earn on closed deals.";
+
+    return NextResponse.json({
+      reply,
+      matches: [],
+      parsed,
+      suggestedAction: "join_broker",
+    });
+  }
+
+  // Query ONLY public-safe property columns (zero private data, zero intelligence averages)
+  let query = supabase
+    .from("properties")
+    .select(PUBLIC_PROPERTY_SELECT)
+    .eq("status", "published")
+    .is("deleted_at", null)
+    .order("published_at", { ascending: false })
+    .limit(4);
+
+  if (parsed.intent) {
+    query = query.eq("intent", parsed.intent);
+  }
+  if (parsed.category) {
+    query = query.eq("category", parsed.category);
+  }
+  if (parsed.bedrooms) {
+    query = query.eq("bedrooms", parsed.bedrooms);
+  }
+  if (parsed.budgetMax) {
+    query = query.lte("asking_price", Math.round(parsed.budgetMax * 1.1));
+  }
+  if (parsed.locality) {
+    query = query.or(
+      `locality.ilike.%${parsed.locality}%,city.ilike.%${parsed.locality}%`
+    );
+  }
+
+  const { data: matchRows } = await query;
+  const matches = (matchRows ?? []) as PublicProperty[];
+
+  const aiReply = await generateGeminiReply({
+    userMessage,
+    lang,
+    matches,
+  });
+
+  let fallbackReply: string;
+  if (matches.length > 0) {
+    fallbackReply =
+      lang === "hi"
+        ? `मुझे आपकी ज़रूरत से मिलती ${matches.length} सत्यापित प्रॉपर्टी मिली हैं। नीचे देखें और विज़िट बुक करने के लिए अपना नाम और नंबर दें।`
+        : lang === "gu"
+          ? `તમારી જરૂરિયાત મુજબ ${matches.length} ચકાસાયેલ પ્રોપર્ટી મળી છે. નીચે જુઓ અને વિઝિટ બુક કરવા તમારું નામ અને નંબર આપો.`
+          : `I found ${matches.length} verified option(s) matching your request. View them below or share your name & phone to book a visit.`;
+  } else {
+    fallbackReply =
+      lang === "hi"
+        ? "अभी पब्लिक लिस्टिंग में सटीक मैच नहीं मिला, लेकिन हमारी टीम के पास ऑफ-मार्केट विकल्प भी होते हैं। नीचे अपना नाम और मोबाइल नंबर भेजें ताकि हम आपकी ज़रूरत सेव कर सकें।"
+        : lang === "gu"
+          ? "હાલમાં પબ્લિક લિસ્ટિંગમાં બરાબર મેચ મળ્યું નથી, પરંતુ અમારી ટીમ પાસે ઓફ-માર્કેટ વિકલ્પો પણ હોય છે. નીચે તમારું નામ અને મોબાઇલ નંબર મોકલો જેથી અમે તમારી જરૂરિયાત સેવ કરી શકીએ."
+          : "No exact public match right now, but our team also checks off-market verified options. Share your name & mobile number below so we can save your requirement and follow up.";
+  }
+
+  return NextResponse.json({
+    reply: aiReply || fallbackReply,
+    matches: matches.map((m) => ({
+      id: m.id,
+      public_listing_id: m.public_listing_id,
+      title: m.title,
+      locality: m.locality,
+      city: m.city,
+      asking_price: Number(m.asking_price),
+      intent: m.intent,
+    })),
+    parsed,
+    suggestedAction: "capture_lead",
+  });
+}

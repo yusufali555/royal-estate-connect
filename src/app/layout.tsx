@@ -6,6 +6,7 @@ import { Footer } from "@/components/layout/Footer";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { InstallAppPrompt } from "@/components/pwa/InstallAppPrompt";
 import { LanguageProvider } from "@/components/i18n/LanguageProvider";
+import { RexAiConcierge } from "@/components/ai/RexAiConcierge";
 
 export const metadata: Metadata = {
   title: `${brandConfig.name} — ${brandConfig.tagline}`,
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Footer />
           <MobileBottomNav />
           <InstallAppPrompt />
+          <RexAiConcierge />
         </LanguageProvider>
       </body>
     </html>
