@@ -128,14 +128,6 @@ export function PropertyEnquiryForm({
         ) : hasCompleteProfile && signedInUser ? (
           <div className="space-y-3.5">
             {error && <AlertBanner variant="error">{error}</AlertBanner>}
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 space-y-1">
-              <p className="font-semibold text-slate-900">
-                Sending with your saved profile:
-              </p>
-              <p>{signedInUser.name}</p>
-              <p>{signedInUser.phone}</p>
-              {signedInUser.email && <p>{signedInUser.email}</p>}
-            </div>
             <Input
               label="Note / Preferred Visit Time (Optional)"
               placeholder="e.g., Tomorrow evening 5 PM"

@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent } from "@/components/ui/Card";
 import { ApproximateLocationMap } from "@/components/maps/ApproximateLocationMap";
 import { LikePropertyButton } from "@/components/marketplace/LikePropertyButton";
+import { InstantEnquiryButton } from "@/components/marketplace/InstantEnquiryButton";
 import { PropertyEnquiryForm } from "@/components/marketplace/PropertyEnquiryForm";
 import { PropertyPhotoGallery } from "@/components/properties/PropertyPhotoGallery";
 import { SharePropertyButton } from "@/components/properties/SharePropertyButton";
@@ -158,6 +159,14 @@ async function PropertyDetailContent({
                 </div>
               </div>
 
+              <div className="pt-1">
+                <InstantEnquiryButton
+                  propertyId={property.id}
+                  publicListingId={property.public_listing_id}
+                  signedInUser={signedInUser}
+                />
+              </div>
+
               <div className="grid grid-cols-2 gap-3 border-y border-slate-100 py-4 text-sm sm:grid-cols-4">
                 {property.bedrooms !== null && (
                   <div>
@@ -248,7 +257,7 @@ async function PropertyDetailContent({
         </div>
 
         {/* Enquiry Form */}
-        <div className="lg:col-span-4">
+        <div id="enquiry-desk" className="lg:col-span-4">
           <div className="sticky top-24">
             <PropertyEnquiryForm
               propertyId={property.id}
