@@ -552,7 +552,7 @@ export default function SubmitPropertyPage() {
                     onChange={(e) => setCity(e.target.value)}
                   />
                   <Input
-                    label="General Locality (Public) *"
+                    label="General Locality (Public)"
                     required
                     maxLength={20}
                     placeholder="e.g., Juhapura, Sarkhej"
@@ -566,7 +566,7 @@ export default function SubmitPropertyPage() {
                   />
                 </div>
                 <Textarea
-                  label="Private Full Exact Address / Landmark * (Never Shown Publicly)"
+                  label="Private Full Exact Address / Landmark (Never Shown Publicly)"
                   required
                   rows={2}
                   placeholder="Flat / House No., Society, Street, Landmark..."
@@ -582,25 +582,29 @@ export default function SubmitPropertyPage() {
                   helperText="Kept strictly private for Admin staff and site visit coordination."
                 />
 
-                <div className="space-y-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
-                  <label className="flex items-center gap-2 text-sm font-medium text-slate-800">
-                    <Upload className="h-4 w-4 text-[#9A7B4F]" />
-                    Property Photographs <span className="text-red-600">*</span> (Required, Auto-watermarked)
-                  </label>
+                <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-6 text-center transition hover:border-[#9A7B4F] hover:bg-slate-100/80">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-xs">
+                    <Upload className="h-5 w-5 text-[#9A7B4F]" />
+                  </span>
+                  <span className="text-sm font-semibold text-slate-900">
+                    Property Photographs <span className="text-red-600">*</span>
+                  </span>
+                  <span className="text-xs text-slate-600">
+                    Tap anywhere in this box to open your Gallery &amp; select photos (Auto-watermarked)
+                  </span>
                   <input
                     type="file"
                     accept="image/*"
                     multiple
-                    required={photoFiles.length === 0}
                     onChange={(e) => setPhotoFiles(Array.from(e.target.files || []))}
-                    className="block w-full text-xs text-slate-600"
+                    className="sr-only"
                   />
                   {photoFiles.length > 0 && (
-                    <p className="text-xs text-slate-500">
-                      {photoFiles.length} photo(s) selected (max 5MB each).
-                    </p>
+                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+                      {photoFiles.length} photo(s) selected (max 5MB each)
+                    </span>
                   )}
-                </div>
+                </label>
               </>
             )}
 
