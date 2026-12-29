@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Bot,
@@ -80,6 +80,7 @@ export function RexAiConcierge() {
   const [lastQuery, setLastQuery] = useState("");
   const [lastBudgetLabel, setLastBudgetLabel] = useState<string | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const transcriptRef = useRef("");
   const submittedVoiceRef = useRef(false);
 
@@ -130,15 +131,31 @@ export function RexAiConcierge() {
       ? messages
       : [{ id: "welcome", role: "assistant", text: greeting }];
 
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const synth = window.speechSynthesis;
+    synth.getVoices();
+    const handleVoices = () => {
+      synth.getVoices();
+    };
+    synth.addEventListener?.("voiceschanged", handleVoices);
+    return () => {
+      synth.removeEventListener?.("voiceschanged", handleVoices);
+      synth.cancel();
+    };
+  }, []);
+
   function stopSpeaking() {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
+    utteranceRef.current = null;
     setSpeakingId(null);
   }
 
   function toggleSpeakMessage(msg: ChatMessage) {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      pushAssistantNotice("Audio playback is not supported in this browser.");
       return;
     }
     if (speakingId === msg.id) {
@@ -146,33 +163,65 @@ export function RexAiConcierge() {
       return;
     }
 
-    window.speechSynthesis.cancel();
+    const synth = window.speechSynthesis;
+    const wasActive = synth.speaking || synth.pending;
+    if (synth.paused) {
+      synth.resume();
+    }
+
     const utterance = new SpeechSynthesisUtterance(msg.text);
     const targetLang =
-      lang === "hi" || lang === "hinglish"
+      lang === "hi"
         ? "hi-IN"
         : lang === "gu"
           ? "gu-IN"
-          : "en-IN";
+          : lang === "hinglish"
+            ? "hi-IN"
+            : "en-IN";
     utterance.lang = targetLang;
     utterance.rate = 0.92;
     utterance.pitch = 1;
+    utterance.volume = 1;
 
-    const voices = window.speechSynthesis.getVoices();
+    const voices = synth.getVoices();
+    const baseLang = targetLang.split("-")[0].toLowerCase();
     const matchedVoice =
       voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase()) ||
-      voices.find((v) =>
-        v.lang.toLowerCase().startsWith(targetLang.split("-")[0].toLowerCase())
-      );
+      voices.find((v) => v.lang.toLowerCase().startsWith(baseLang)) ||
+      (lang === "hinglish"
+        ? voices.find((v) => v.lang.toLowerCase() === "en-in") ||
+          voices.find((v) => v.lang.toLowerCase().startsWith("en"))
+        : undefined) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith("en")) ||
+      voices.find((v) => v.default) ||
+      voices[0];
+
     if (matchedVoice) {
       utterance.voice = matchedVoice;
+      utterance.lang = matchedVoice.lang;
     }
 
-    utterance.onend = () => setSpeakingId((cur) => (cur === msg.id ? null : cur));
-    utterance.onerror = () => setSpeakingId((cur) => (cur === msg.id ? null : cur));
+    utterance.onend = () => {
+      utteranceRef.current = null;
+      setSpeakingId((cur) => (cur === msg.id ? null : cur));
+    };
+    utterance.onerror = () => {
+      utteranceRef.current = null;
+      setSpeakingId((cur) => (cur === msg.id ? null : cur));
+    };
 
+    utteranceRef.current = utterance;
     setSpeakingId(msg.id);
-    window.speechSynthesis.speak(utterance);
+
+    if (wasActive) {
+      synth.cancel();
+      setTimeout(() => {
+        synth.speak(utterance);
+      }, 60);
+    } else {
+      // Call synchronously inside user tap so iOS Safari & mobile browsers allow audio
+      synth.speak(utterance);
+    }
   }
 
   function pushAssistantNotice(text: string) {
