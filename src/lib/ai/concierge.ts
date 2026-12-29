@@ -38,7 +38,7 @@ export function parseConciergeQuery(raw: string): ParsedConciergeQuery {
       lower
     );
   const isListingIntent =
-    /\b(sell my|sell property|rent out|list my|list property|list a property|help me list|post property|upload property|bechna|bechni|kiraye pe|bhade pe|વેચવું|વેચવી|ભાડે આપવું|बेचना|बेचनी|किराए पर देना)\b/i.test(
+    /\b(sell my|sell property|rent out|list my|list property|list a property|help me list|property listing|listing me|listing mein|listing karn[ai]|list karn[aei]|post property|upload property|property da?aln[ai]|bechna|bechni|kiraye pe|bhade pe|વેચવું|વેચવી|ભાડે આપવું|बेचना|बेचनी|किराए पर देना)\b/i.test(
       lower
     );
 
@@ -117,7 +117,7 @@ export function parseConciergeQuery(raw: string): ParsedConciergeQuery {
     const inMatch = text.match(/\b(?:in|at|near|mein|me)\s+([A-Za-z]{3,20})/i);
     if (inMatch) {
       const candidate = inMatch[1];
-      if (!/^(rent|sale|buy|budget|lakh|crore|bhk|flat|shop|office)$/i.test(candidate)) {
+      if (!/^(rent|sale|buy|budget|lakh|crore|bhk|flat|shop|office|madad|help|please|karo|karein|chahiye|listing|property|batao|dikhao)$/i.test(candidate)) {
         locality = candidate;
       }
     }

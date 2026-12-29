@@ -36,6 +36,8 @@ describe("REX AI Concierge Query Parser", () => {
     assert.equal(parsed.bedrooms, 2);
     assert.equal(parseConciergeQuery("help me list property").isListingIntent, true);
     assert.equal(parseConciergeQuery("Property bechni hai").isListingIntent, true);
+    assert.equal(parseConciergeQuery("muje property listing me madad karo").isListingIntent, true);
+    assert.equal(parseConciergeQuery("muje property listing me madad karo").locality, null);
     assert.equal(isGreetingOrHelpQuery("Hi"), true);
     assert.equal(isGreetingOrHelpQuery("3BHK in Juhapura"), false);
   });
