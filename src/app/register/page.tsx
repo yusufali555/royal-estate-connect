@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Building2, CheckCircle2 } from "lucide-react";
 import { REGISTERABLE_ROLES, brandConfig } from "@/config/brand";
+import { isLikelyFakePhone } from "@/lib/ai/concierge";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 import type { UserRole } from "@/types/database";
@@ -45,6 +46,17 @@ function RegisterForm() {
       setError(
         "Supabase environment variables are not configured yet. Copy .env.example to .env.local and add your Supabase credentials."
       );
+      return;
+    }
+
+    if (fullName.trim().length < 2) {
+      setError("Please enter your full legal name.");
+      return;
+    }
+
+    const phoneDigits = phone.replace(/\D/g, "");
+    if (phoneDigits.length < 10 || isLikelyFakePhone(phone)) {
+      setError("Please enter a valid 10-digit mobile number.");
       return;
     }
 
@@ -221,15 +233,16 @@ function RegisterForm() {
                     onChange={(e) => setEmail(e.target.value)}
                   />
                   <Input
-                    label="Mobile number"
+                    label="Mobile number *"
                     name="phone"
                     type="tel"
                     autoComplete="tel"
-                    placeholder="+91 98765 43210"
+                    minLength={10}
+                    placeholder="+91 98250 11223"
                     required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    helperText="Used only by Admin staff for verification & deal coordination."
+                    helperText="Compulsory — kept private and used only by Admin for verification & coordination."
                   />
                 </div>
                 <Input
