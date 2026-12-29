@@ -25,7 +25,7 @@ export default async function AdminApprovalsPage() {
     ? await supabase
         .from("property_submissions")
         .select(
-          "id, submission_code, submitted_by, status, leakage_flags, admin_notes, created_at, property_id, properties(id, public_listing_id, title, description, city, locality, asking_price, intent, category)"
+          "id, submission_code, submitted_by, status, leakage_flags, admin_notes, created_at, property_id, properties(id, public_listing_id, title, description, city, locality, asking_price, intent, category, is_verified)"
         )
         .order("created_at", { ascending: false })
         .limit(50)

@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   FileText,
   Lock,
+  ShieldCheck,
   Trash2,
   XCircle,
 } from "lucide-react";
@@ -40,6 +41,7 @@ export interface AdminSubmissionItem {
     asking_price: number;
     intent: string;
     category: string;
+    is_verified?: boolean;
   } | null;
   private_details: {
     lister_type?: string;
@@ -93,6 +95,34 @@ export function ApprovalsClient({ items }: { items: AdminSubmissionItem[] }) {
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update submission.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleToggleVerified(
+    item: AdminSubmissionItem,
+    grant: boolean
+  ) {
+    if (!item.property) return;
+    setError(null);
+    setBusyId(item.id);
+    try {
+      const res = await fetch("/api/admin/approvals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: grant ? "grant_verified" : "revoke_verified",
+          propertyId: item.property.id,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Verification update failed.");
+      router.refresh();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to update verified badge."
+      );
     } finally {
       setBusyId(null);
     }
@@ -194,6 +224,12 @@ export function ApprovalsClient({ items }: { items: AdminSubmissionItem[] }) {
                   )}
                   {item.admin_notes?.includes("REX AI") && (
                     <Badge variant="navy">✨ By REX AI</Badge>
+                  )}
+                  {item.property?.is_verified && (
+                    <Badge variant="success">
+                      <ShieldCheck className="h-3 w-3" />
+                      Verified Badge Active
+                    </Badge>
                   )}
                   {(item.status === "submitted" || item.status === "under_review") &&
                     (!item.leakage_flags || item.leakage_flags.length === 0) &&
@@ -350,6 +386,21 @@ export function ApprovalsClient({ items }: { items: AdminSubmissionItem[] }) {
                 >
                   Approve &amp; Publish
                 </Button>
+                {item.property && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    isLoading={busyId === item.id}
+                    leftIcon={<ShieldCheck className="h-3.5 w-3.5" />}
+                    onClick={() =>
+                      handleToggleVerified(item, !item.property?.is_verified)
+                    }
+                  >
+                    {item.property.is_verified
+                      ? "Remove Verified Badge"
+                      : "Grant Verified Badge"}
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="outline"

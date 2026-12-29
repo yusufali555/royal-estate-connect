@@ -8,7 +8,9 @@ interface ApprovalActionBody {
     | "correction_required"
     | "reject"
     | "signed_doc_url"
-    | "delete_photo";
+    | "delete_photo"
+    | "grant_verified"
+    | "revoke_verified";
   propertyId?: string;
   submissionId?: string;
   adminNotes?: string;
@@ -89,6 +91,34 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ signedUrl: data.signedUrl });
+  }
+
+  if (
+    (body.action === "grant_verified" || body.action === "revoke_verified") &&
+    body.propertyId
+  ) {
+    const nextVerified = body.action === "grant_verified";
+    const { error: verifyErr } = await supabase
+      .from("properties")
+      .update({
+        is_verified: nextVerified,
+        updated_by: ctx.userId,
+      })
+      .eq("id", body.propertyId);
+
+    if (verifyErr) {
+      return NextResponse.json({ error: verifyErr.message }, { status: 400 });
+    }
+
+    await supabase.from("audit_logs").insert({
+      actor_id: ctx.userId,
+      action: nextVerified ? "property_verified_badge_granted" : "property_verified_badge_revoked",
+      entity_type: "properties",
+      entity_id: body.propertyId,
+      metadata: { is_verified: nextVerified },
+    });
+
+    return NextResponse.json({ isVerified: nextVerified });
   }
 
   if (!body.propertyId || !body.submissionId) {
