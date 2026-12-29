@@ -11,14 +11,26 @@ export function PropertyEnquiryForm({
   propertyId,
   publicListingId,
   propertyTitle,
+  signedInUser = null,
 }: {
   propertyId: string;
   publicListingId: string;
   propertyTitle: string;
+  signedInUser?: {
+    name: string;
+    phone: string;
+    email: string;
+  } | null;
 }) {
-  const [visitorName, setVisitorName] = useState("");
-  const [visitorPhone, setVisitorPhone] = useState("");
-  const [visitorEmail, setVisitorEmail] = useState("");
+  const hasCompleteProfile = Boolean(
+    signedInUser?.name?.trim() &&
+      signedInUser?.phone &&
+      signedInUser.phone.replace(/\D/g, "").length >= 8
+  );
+
+  const [visitorName, setVisitorName] = useState(signedInUser?.name || "");
+  const [visitorPhone, setVisitorPhone] = useState(signedInUser?.phone || "");
+  const [visitorEmail, setVisitorEmail] = useState(signedInUser?.email || "");
   const [budget, setBudget] = useState("");
   const [preferredContactTime, setPreferredContactTime] = useState("Morning (9 AM - 12 PM)");
   const [message, setMessage] = useState("");
@@ -42,6 +54,35 @@ export function PropertyEnquiryForm({
           budget,
           preferredContactTime,
           message,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Unable to submit enquiry.");
+      setEnquiryCode(json.enquiryCode);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to submit enquiry.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleInstantEnquiry() {
+    if (!signedInUser) return;
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await fetch("/api/enquiries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          propertyId,
+          visitorName: signedInUser.name,
+          visitorPhone: signedInUser.phone,
+          visitorEmail: signedInUser.email,
+          preferredContactTime,
+          message:
+            message.trim() ||
+            `Instant enquiry from registered user for ${publicListingId}`,
         }),
       });
       const json = await res.json();
@@ -83,6 +124,32 @@ export function PropertyEnquiryForm({
                 </p>
               </div>
             </div>
+          </div>
+        ) : hasCompleteProfile && signedInUser ? (
+          <div className="space-y-3.5">
+            {error && <AlertBanner variant="error">{error}</AlertBanner>}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 space-y-1">
+              <p className="font-semibold text-slate-900">
+                Sending with your saved profile:
+              </p>
+              <p>{signedInUser.name}</p>
+              <p>{signedInUser.phone}</p>
+              {signedInUser.email && <p>{signedInUser.email}</p>}
+            </div>
+            <Input
+              label="Note / Preferred Visit Time (Optional)"
+              placeholder="e.g., Tomorrow evening 5 PM"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+            />
+            <Button
+              type="button"
+              className="w-full"
+              isLoading={loading}
+              onClick={() => void handleInstantEnquiry()}
+            >
+              Send Instant Enquiry
+            </Button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-3.5">

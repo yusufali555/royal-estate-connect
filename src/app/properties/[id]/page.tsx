@@ -61,14 +61,35 @@ async function PropertyDetailContent({
   ]);
 
   let isLiked = false;
+  let signedInUser: {
+    name: string;
+    phone: string;
+    email: string;
+  } | null = null;
+
   if (authRes.data.user) {
-    const { data: saved } = await supabase
-      .from("saved_properties")
-      .select("id")
-      .eq("user_id", authRes.data.user.id)
-      .eq("property_id", property.id)
-      .maybeSingle();
-    isLiked = Boolean(saved);
+    const [savedRes, profileRes] = await Promise.all([
+      supabase
+        .from("saved_properties")
+        .select("id")
+        .eq("user_id", authRes.data.user.id)
+        .eq("property_id", property.id)
+        .maybeSingle(),
+      supabase
+        .from("profiles")
+        .select("full_name, phone, email")
+        .eq("id", authRes.data.user.id)
+        .maybeSingle(),
+    ]);
+    isLiked = Boolean(savedRes.data);
+    signedInUser = {
+      name:
+        profileRes.data?.full_name ||
+        authRes.data.user.email?.split("@")[0] ||
+        "",
+      phone: profileRes.data?.phone || "",
+      email: profileRes.data?.email || authRes.data.user.email || "",
+    };
   }
 
   const photos = (mediaRes.data ?? []).filter((m) => m.public_url);
@@ -233,6 +254,7 @@ async function PropertyDetailContent({
               propertyId={property.id}
               publicListingId={property.public_listing_id}
               propertyTitle={property.title}
+              signedInUser={signedInUser}
             />
           </div>
         </div>
