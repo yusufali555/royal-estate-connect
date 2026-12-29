@@ -1,7 +1,7 @@
 import React, { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Building2, CheckCircle2, MapPin, ShieldCheck } from "lucide-react";
+import { CheckCircle2, MapPin, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { CATEGORY_LABELS, formatPrice, FURNISHING_LABELS } from "@/lib/format/currency";
 import { PUBLIC_PROPERTY_SELECT } from "@/lib/privacy/sanitize";
@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { ApproximateLocationMap } from "@/components/maps/ApproximateLocationMap";
 import { LikePropertyButton } from "@/components/marketplace/LikePropertyButton";
 import { PropertyEnquiryForm } from "@/components/marketplace/PropertyEnquiryForm";
+import { PropertyPhotoGallery } from "@/components/properties/PropertyPhotoGallery";
 import { TranslateListingButton } from "@/components/properties/TranslateListingBlock";
 import { AlertBanner, LoadingState } from "@/components/ui/States";
 
@@ -103,29 +104,7 @@ async function PropertyDetailContent({
       <div className="grid gap-8 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-8">
           {/* Photos */}
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
-            {photos.length > 0 ? (
-              <div className="grid gap-2 sm:grid-cols-2">
-                {photos.map((photo, idx) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    key={photo.id}
-                    src={photo.public_url!}
-                    alt={`${property.title} photo ${idx + 1}`}
-                    loading="lazy"
-                    className={`w-full object-cover ${
-                      idx === 0 ? "sm:col-span-2 h-72 sm:h-96" : "h-48"
-                    }`}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="flex h-64 flex-col items-center justify-center text-slate-400">
-                <Building2 className="h-10 w-10" />
-                <p className="mt-2 text-xs">No photographs uploaded</p>
-              </div>
-            )}
-          </div>
+          <PropertyPhotoGallery photos={photos} title={property.title} />
 
           {/* Core Summary */}
           <Card>

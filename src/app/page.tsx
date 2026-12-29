@@ -81,6 +81,23 @@ export default async function HomePage() {
     : { data: [] };
 
   const liveListings = (liveData ?? []) as PublicProperty[];
+  const livePropertyIds = liveListings.map((l) => l.id);
+  const { data: homeMediaRows } =
+    supabase && livePropertyIds.length > 0
+      ? await supabase
+          .from("property_media")
+          .select("property_id, public_url")
+          .in("property_id", livePropertyIds)
+          .eq("media_type", "photo")
+          .order("sort_order", { ascending: true })
+      : { data: [] };
+
+  const homeCoverMap = new Map<string, string>();
+  for (const m of homeMediaRows ?? []) {
+    if (m.public_url && !homeCoverMap.has(m.property_id)) {
+      homeCoverMap.set(m.property_id, m.public_url);
+    }
+  }
 
   return (
     <div>
@@ -109,13 +126,30 @@ export default async function HomePage() {
 
         <div className="mt-6 grid gap-6 md:grid-cols-3">
           {liveListings.length > 0
-            ? liveListings.map((item) => (
+            ? liveListings.map((item) => {
+                const coverUrl = homeCoverMap.get(item.id);
+                return (
                 <Card key={item.id} className="overflow-hidden transition hover:shadow-md">
-                  <div className="relative flex h-40 flex-col justify-between bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4 text-white">
-                    <div className="flex items-center justify-between gap-2">
+                  <Link
+                    href={`/properties/${item.id}`}
+                    className="relative flex h-44 flex-col justify-between overflow-hidden bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4 text-white"
+                  >
+                    {coverUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={coverUrl}
+                        alt={item.title}
+                        loading="lazy"
+                        className="absolute inset-0 h-full w-full object-cover"
+                      />
+                    )}
+                    {coverUrl && (
+                      <div className="absolute inset-0 bg-gradient-to-b from-slate-950/60 via-transparent to-slate-950/35" />
+                    )}
+                    <div className="relative z-10 flex items-center justify-between gap-2">
                       <Badge
                         variant="bronze"
-                        className="border-white/15 bg-white/10 text-[#E5C99B]"
+                        className="border-white/15 bg-slate-950/70 text-[#E5C99B]"
                       >
                         {item.public_listing_id}
                       </Badge>
@@ -123,11 +157,13 @@ export default async function HomePage() {
                         {item.is_verified ? "Admin Verified" : "Published"}
                       </Badge>
                     </div>
-                    <div className="flex items-center gap-2 text-xs text-slate-300">
-                      <Building2 className="h-4 w-4 text-[#9A7B4F]" />
-                      <span><T k="home.watermarkedSlot" /></span>
-                    </div>
-                  </div>
+                    {!coverUrl && (
+                      <div className="relative z-10 flex items-center gap-2 text-xs text-slate-300">
+                        <Building2 className="h-4 w-4 text-[#9A7B4F]" />
+                        <span><T k="home.watermarkedSlot" /></span>
+                      </div>
+                    )}
+                  </Link>
                   <CardContent className="space-y-2.5 pt-5">
                     <p className="text-xs font-medium text-[#9A7B4F]">
                       {item.intent === "rent" ? "Rent" : "Buy"} &bull;{" "}
@@ -169,7 +205,8 @@ export default async function HomePage() {
                     </div>
                   </CardContent>
                 </Card>
-              ))
+                );
+              })
             : SAMPLE_LISTING_PREVIEWS.map((item) => (
                 <Card key={item.id} className="overflow-hidden transition hover:shadow-md">
                   <div className="relative flex h-40 flex-col justify-between bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4 text-white">
