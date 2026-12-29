@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { PUBLIC_PROPERTY_SELECT } from "@/lib/privacy/sanitize";
+import { sanitizePublicField } from "@/lib/privacy/leakageCheck";
 import {
   calculatePropertyMatchScore,
   type MatchableRequirement,
@@ -86,20 +87,29 @@ export async function POST(request: Request) {
 
   const initialStatus = matches.length > 0 ? "matched" : "submitted";
 
+  const cleanCity = sanitizePublicField("preferred_city", body.preferredCity, "Ahmedabad");
+  const cleanLocality = sanitizePublicField(
+    "preferred_locality",
+    body.preferredLocality,
+    ""
+  );
+  const cleanTimeline = sanitizePublicField("timeline", body.timeline, "");
+  const cleanNotes = sanitizePublicField("additional_notes", body.additionalNotes, "");
+
   const { data, error } = await supabase
     .from(table)
     .insert({
       user_id: user.id,
-      preferred_city: body.preferredCity.trim(),
-      preferred_locality: body.preferredLocality?.trim() || null,
+      preferred_city: cleanCity.value,
+      preferred_locality: cleanLocality.value || null,
       budget_min: body.budgetMin ?? null,
       budget_max: body.budgetMax,
       property_category: body.propertyCategory || "residential_apartment",
       bedrooms: body.bedrooms ?? null,
       min_area_sqft: body.minAreaSqft ?? null,
       furnishing: body.furnishing || null,
-      timeline: body.timeline?.trim() || null,
-      additional_notes: body.additionalNotes?.trim() || null,
+      timeline: cleanTimeline.value || null,
+      additional_notes: cleanNotes.value || null,
       status: initialStatus,
     })
     .select("id, requirement_code")

@@ -212,3 +212,30 @@ export function sanitizePropertyText(input: {
     removedFlags: flags,
   };
 }
+
+/**
+ * Whole-form helper: scans and strips any phone numbers, emails, WhatsApp,
+ * or social handles from any public text field (availability, age, amenities, notes, etc.).
+ */
+export function sanitizePublicField(
+  fieldName: string,
+  value: string | null | undefined,
+  fallback = ""
+): {
+  value: string;
+  flags: LeakageFlag[];
+} {
+  const trimmed = (value || "").trim();
+  if (!trimmed) {
+    return { value: fallback, flags: [] };
+  }
+  const flags = detectContactLeakage({ [fieldName]: trimmed });
+  if (flags.length === 0) {
+    return { value: trimmed, flags: [] };
+  }
+  const cleaned = stripContactPhrases(trimmed, flags);
+  return {
+    value: cleaned || fallback,
+    flags,
+  };
+}

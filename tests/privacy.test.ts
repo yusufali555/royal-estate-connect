@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   detectContactLeakage,
   sanitizePropertyText,
+  sanitizePublicField,
 } from "../src/lib/privacy/leakageCheck.ts";
 import {
   PUBLIC_PROPERTY_SELECT,
@@ -68,6 +69,22 @@ describe("Privacy & Anti-Leakage Controls", () => {
     });
     assert.equal(partial.wasSanitized, true);
     assert.equal(detectContactLeakage({ title: partial.title, description: partial.description }).length, 0);
+
+    const avail = sanitizePublicField(
+      "availability",
+      "Ready to Move call 9876543210",
+      "Ready to Move"
+    );
+    assert.ok(avail.flags.length > 0);
+    assert.equal(detectContactLeakage({ availability: avail.value }).length, 0);
+
+    const notes = sanitizePublicField(
+      "additional_notes",
+      "Need near school, whatsapp wa.me/919876543210",
+      ""
+    );
+    assert.ok(notes.flags.length > 0);
+    assert.equal(detectContactLeakage({ additional_notes: notes.value }).length, 0);
     assert.ok(partial.description.includes("Spacious corner flat in Juhapura"));
 
     const onlyPhone = sanitizePropertyText({

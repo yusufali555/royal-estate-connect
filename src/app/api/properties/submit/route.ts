@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import {
   sanitizePropertyText,
+  sanitizePublicField,
   type LeakageFlag,
 } from "@/lib/privacy/leakageCheck";
 import { toApproxCoordinate } from "@/lib/privacy/sanitize";
@@ -123,14 +124,37 @@ export async function POST(request: Request) {
       ? "Broker / Referrer (Commission Eligible)"
       : "Property Owner (No Commission)";
 
+  const cleanState = sanitizePublicField("state", body.state, "Gujarat");
+  const cleanCity = sanitizePublicField("city", body.city, "Ahmedabad");
+  const cleanAge = sanitizePublicField("age_of_property", body.ageOfProperty, "");
+  const cleanAvailability = sanitizePublicField(
+    "availability",
+    body.availability,
+    "Ready to Move"
+  );
+  const cleanCountry = sanitizePublicField("country", body.country, "India");
+  const cleanAmenities = (body.amenities ?? [])
+    .map((a, idx) => sanitizePublicField(`amenity_${idx}`, a, ""))
+    .filter((res) => res.value.length > 0);
+  const extraFieldFlags: LeakageFlag[] = [
+    ...cleanState.flags,
+    ...cleanCity.flags,
+    ...cleanAge.flags,
+    ...cleanAvailability.flags,
+    ...cleanCountry.flags,
+    ...(body.amenities ?? []).flatMap(
+      (a, idx) => sanitizePublicField(`amenity_${idx}`, a, "").flags
+    ),
+  ];
+
   const sanitizedText = sanitizePropertyText({
     title: body.title,
     description: body.description,
     meta: {
       category: body.category,
       intent: body.intent,
-      city: body.city.trim(),
-      locality: body.locality.trim(),
+      city: cleanCity.value,
+      locality: cleanLocality,
       bedrooms: body.bedrooms ?? null,
       carpetAreaSqft: body.carpetAreaSqft ?? null,
       plotAreaSqYd: body.plotAreaSqYd ?? null,
@@ -149,7 +173,11 @@ export async function POST(request: Request) {
         .slice(0, 20)
     : [];
 
-  const leakageFlags = [...sanitizedText.removedFlags, ...safePhotoFlags];
+  const leakageFlags = [
+    ...sanitizedText.removedFlags,
+    ...extraFieldFlags,
+    ...safePhotoFlags,
+  ];
 
   // Auto-publish unless a PHOTO was flagged (text contact info is auto-cleaned above)
   const isCleanForAutoPublish =
@@ -206,12 +234,12 @@ export async function POST(request: Request) {
       floor_number: body.floorNumber ?? null,
       total_floors: body.totalFloors ?? null,
       parking_spaces: body.parkingSpaces ?? 0,
-      age_of_property: body.ageOfProperty?.trim() || null,
-      availability: body.availability?.trim() || "Ready to Move",
-      country: body.country?.trim() || "India",
-      state: body.state.trim(),
-      city: body.city.trim(),
-      locality: body.locality.trim(),
+      age_of_property: cleanAge.value || null,
+      availability: cleanAvailability.value || "Ready to Move",
+      country: cleanCountry.value || "India",
+      state: cleanState.value,
+      city: cleanCity.value,
+      locality: cleanLocality,
       approx_lat: toApproxCoordinate(extractedCoords.lat),
       approx_lng: toApproxCoordinate(extractedCoords.lng),
       status: initialStatus,
@@ -253,11 +281,11 @@ export async function POST(request: Request) {
     );
   }
 
-  if (body.amenities && body.amenities.length > 0) {
+  if (cleanAmenities.length > 0) {
     await supabase.from("property_amenities").insert(
-      body.amenities.map((amenity) => ({
+      cleanAmenities.map((amenity) => ({
         property_id: property.id,
-        amenity: amenity.trim(),
+        amenity: amenity.value,
       }))
     );
   }
