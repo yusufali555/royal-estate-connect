@@ -192,6 +192,9 @@ export function ApprovalsClient({ items }: { items: AdminSubmissionItem[] }) {
                   {item.admin_notes?.includes("Resubmitted by lister") && (
                     <Badge variant="bronze">Resubmitted After Correction</Badge>
                   )}
+                  {item.admin_notes?.includes("REX AI") && (
+                    <Badge variant="navy">✨ By REX AI</Badge>
+                  )}
                   {(item.status === "submitted" || item.status === "under_review") &&
                     (!item.leakage_flags || item.leakage_flags.length === 0) &&
                     !item.admin_notes?.includes("Resubmitted by lister") && (

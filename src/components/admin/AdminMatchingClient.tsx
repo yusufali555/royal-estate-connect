@@ -29,6 +29,7 @@ export interface AdminRequirementRow {
   property_category: string;
   bedrooms: number | null;
   status: string;
+  isByRexAi?: boolean;
   customerId?: string;
   customerName?: string;
   customerPhone?: string | null;
@@ -142,6 +143,9 @@ export function AdminMatchingClient({
                     </span>
                     <Badge variant="bronze">{req.type}</Badge>
                     <Badge variant="neutral">{req.status}</Badge>
+                    {req.isByRexAi && (
+                      <Badge variant="navy">✨ By REX AI</Badge>
+                    )}
                     {liked.length > 0 && (
                       <Badge variant="danger">
                         <Heart className="h-3 w-3 fill-rose-600 text-rose-600" />

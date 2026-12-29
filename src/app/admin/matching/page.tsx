@@ -122,6 +122,7 @@ export default async function AdminMatchingPage() {
 
     return {
       ...req,
+      isByRexAi: (req.additional_notes || "").includes("[By REX AI]"),
       customerId: req.user_id,
       customerName: cust?.full_name || "Customer",
       customerPhone: cust?.phone || null,

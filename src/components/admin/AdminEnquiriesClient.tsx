@@ -25,6 +25,13 @@ export interface AdminEnquiryItem {
   public_listing_id: string | null;
 }
 
+export function isFromRexAi(item: AdminEnquiryItem): boolean {
+  return (
+    (item.message || "").includes("[REX") ||
+    (item.internal_notes || "").includes("REX")
+  );
+}
+
 export function isRexFiftyFiftyLead(item: AdminEnquiryItem): boolean {
   const notes = (item.internal_notes || "").toLowerCase();
   if (notes.includes("rex lead strength: strong") || notes.includes("promoted to strong")) {
@@ -126,6 +133,28 @@ export function AdminEnquiriesClient({ items }: { items: AdminEnquiryItem[] }) {
     }
   }
 
+  async function handlePostAsRequirement(item: AdminEnquiryItem) {
+    setError(null);
+    setBusyId(item.id);
+    try {
+      const res = await fetch("/api/admin/enquiries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enquiryId: item.id,
+          action: "post_as_requirement",
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Could not post requirement.");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to post requirement.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   const fiftyFiftyItems = items.filter(isRexFiftyFiftyLead);
   const strongItems = items.filter((item) => !isRexFiftyFiftyLead(item));
   const visibleItems =
@@ -206,6 +235,9 @@ export function AdminEnquiriesClient({ items }: { items: AdminEnquiryItem[] }) {
                 <Badge variant={item.status === "new" ? "warning" : "success"}>
                   {item.status.replace(/_/g, " ")}
                 </Badge>
+                {isFromRexAi(item) && (
+                  <Badge variant="navy">✨ By REX AI</Badge>
+                )}
                 {isRexFiftyFiftyLead(item) && (
                   <Badge variant="warning">REX 50/50</Badge>
                 )}
@@ -295,6 +327,17 @@ export function AdminEnquiriesClient({ items }: { items: AdminEnquiryItem[] }) {
                   Promote to Strong Lead
                 </Button>
               )}
+              {!isRexFiftyFiftyLead(item) &&
+                !(item.internal_notes || "").includes("Posted as Requirement") && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    isLoading={busyId === item.id}
+                    onClick={() => handlePostAsRequirement(item)}
+                  >
+                    Post as Requirement
+                  </Button>
+                )}
             </div>
 
             {schedulingId === item.id && (

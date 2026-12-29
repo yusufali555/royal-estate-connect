@@ -741,6 +741,22 @@ export function RexAiConcierge() {
                           </div>
                         </div>
                       ))}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedPropertyId(null);
+                          setShowLeadForm(true);
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#E5C99B]/40 bg-[#131D31] px-3 py-1 text-[10px] font-medium text-[#E5C99B] hover:border-[#E5C99B]"
+                      >
+                        {lang === "hi"
+                          ? "पसंद नहीं आया? मेरी ज़रूरत सेव करें"
+                          : lang === "gu"
+                            ? "પસંદ ન આવ્યું? મારી જરૂરિયાત સેવ કરો"
+                            : lang === "hinglish"
+                              ? "Pasand nahi aaya? Meri Requirement Save Karein"
+                              : "Didn't fit? Save / Post My Requirement"}
+                      </button>
                     </div>
                   )}
                 </div>
