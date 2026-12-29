@@ -7,7 +7,6 @@ import { PUBLIC_NAV_LINKS } from "@/config/brand";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { GetRexAppButton } from "@/components/pwa/GetRexAppButton";
 import { LanguageSwitcher, useLanguage } from "@/components/i18n/LanguageProvider";
-import { NotificationBell } from "@/components/layout/NotificationBell";
 import type { TranslationKey } from "@/lib/i18n/translations";
 
 const NAV_KEY_BY_HREF: Record<string, TranslationKey> = {
@@ -43,7 +42,6 @@ export function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-2.5 lg:flex">
-          <NotificationBell />
           <LanguageSwitcher compact />
           <GetRexAppButton />
           <Link
@@ -67,7 +65,6 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-2 lg:hidden">
-          <NotificationBell />
           <LanguageSwitcher compact />
           <button
             type="button"
