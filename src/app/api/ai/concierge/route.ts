@@ -15,6 +15,7 @@ interface ConciergeBody {
     budgetLabel?: string | null;
     requirementSummary: string;
     preferredVisitTime?: string | null;
+    timeline?: "immediate" | "1_3_months" | "just_checking";
   };
 }
 
@@ -97,24 +98,58 @@ export async function POST(request: Request) {
       ? body.lang
       : "en";
 
-  // 1. Lead / Requirement / Site Visit Capture -> saved directly into /admin/enquiries
+  // 1. Lead / Requirement / Site Visit Capture -> saved into /admin/enquiries
+  // Only saved when user is signed in OR provides a valid mobile number (never anonymous junk).
   if (body.leadCapture) {
-    const name = body.leadCapture.name?.trim();
-    const phone = body.leadCapture.phone?.trim();
-    if (!name || !phone || phone.replace(/\D/g, "").length < 8) {
-      return NextResponse.json(
-        { error: "Please enter a valid name and mobile number." },
-        { status: 400 }
-      );
-    }
-
     const {
       data: { user },
     } = await supabase.auth.getUser();
 
+    const name = body.leadCapture.name?.trim();
+    const rawPhone = body.leadCapture.phone?.trim() || "";
+    let phone = rawPhone;
+
+    if (phone.replace(/\D/g, "").length < 8 && user?.id) {
+      const { data: prof } = await supabase
+        .from("profiles")
+        .select("phone")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (prof?.phone) {
+        phone = prof.phone;
+      }
+    }
+
+    if (!name || (!user && phone.replace(/\D/g, "").length < 8)) {
+      return NextResponse.json(
+        { error: "Please enter your name and mobile number." },
+        { status: 400 }
+      );
+    }
+
+    const timeline = body.leadCapture.timeline || "immediate";
+    const parsedSummary = parseConciergeQuery(
+      body.leadCapture.requirementSummary || ""
+    );
+    const hasLocality = Boolean(parsedSummary.locality);
+    const hasBudget = Boolean(
+      parsedSummary.budgetMax || body.leadCapture.budgetLabel
+    );
+    const hasVisitOrProperty = Boolean(
+      body.leadCapture.propertyId || body.leadCapture.preferredVisitTime?.trim()
+    );
+    const isStrongLead =
+      timeline !== "just_checking" &&
+      (hasVisitOrProperty || (hasLocality && hasBudget));
+
+    const leadBucketTag = isStrongLead
+      ? "[REX Strong Lead]"
+      : "[REX 50/50 Lead - Not Sure]";
+
     const fullMessage = [
-      "[REX AI Concierge Lead]",
+      leadBucketTag,
       `Requirement: ${body.leadCapture.requirementSummary}`,
+      `Timeline: ${timeline.replace(/_/g, " ")}`,
       body.leadCapture.preferredVisitTime
         ? `Preferred Visit / Follow-up: ${body.leadCapture.preferredVisitTime}`
         : null,
@@ -128,10 +163,13 @@ export async function POST(request: Request) {
         property_id: body.leadCapture.propertyId || null,
         user_id: user?.id ?? null,
         visitor_name: name,
-        visitor_phone: phone,
+        visitor_phone: phone || "Registered User",
         budget: body.leadCapture.budgetLabel || null,
         message: fullMessage,
         preferred_contact_time: body.leadCapture.preferredVisitTime || null,
+        internal_notes: isStrongLead
+          ? "REX Lead Strength: Strong"
+          : "REX Lead Strength: 50/50 (Not Sure)",
         status: "new",
       })
       .select("id, enquiry_code")

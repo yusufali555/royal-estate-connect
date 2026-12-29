@@ -25,8 +25,20 @@ export interface AdminEnquiryItem {
   public_listing_id: string | null;
 }
 
+export function isRexFiftyFiftyLead(item: AdminEnquiryItem): boolean {
+  const notes = (item.internal_notes || "").toLowerCase();
+  if (notes.includes("rex lead strength: strong") || notes.includes("promoted to strong")) {
+    return false;
+  }
+  return (
+    (item.message || "").includes("[REX 50/50 Lead") ||
+    notes.includes("50/50")
+  );
+}
+
 export function AdminEnquiriesClient({ items }: { items: AdminEnquiryItem[] }) {
   const router = useRouter();
+  const [folder, setFolder] = useState<"strong" | "fifty_fifty" | "all">("strong");
   const [statusMap, setStatusMap] = useState<Record<string, string>>({});
   const [notesMap, setNotesMap] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -91,6 +103,38 @@ export function AdminEnquiriesClient({ items }: { items: AdminEnquiryItem[] }) {
     }
   }
 
+  async function handlePromoteToStrong(item: AdminEnquiryItem) {
+    setError(null);
+    setBusyId(item.id);
+    try {
+      const res = await fetch("/api/admin/enquiries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enquiryId: item.id,
+          status: item.status === "new" ? "qualified" : item.status,
+          internalNotes: "REX Lead Strength: Strong (Promoted from 50/50)",
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Promote failed.");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to promote lead.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const fiftyFiftyItems = items.filter(isRexFiftyFiftyLead);
+  const strongItems = items.filter((item) => !isRexFiftyFiftyLead(item));
+  const visibleItems =
+    folder === "fifty_fifty"
+      ? fiftyFiftyItems
+      : folder === "strong"
+        ? strongItems
+        : items;
+
   if (items.length === 0) {
     return (
       <EmptyState
@@ -103,9 +147,52 @@ export function AdminEnquiriesClient({ items }: { items: AdminEnquiryItem[] }) {
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+        <button
+          type="button"
+          onClick={() => setFolder("strong")}
+          className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+            folder === "strong"
+              ? "bg-[#0F172A] text-white"
+              : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          Strong &amp; Active Leads ({strongItems.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setFolder("fifty_fifty")}
+          className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+            folder === "fifty_fifty"
+              ? "bg-amber-600 text-white"
+              : "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+          }`}
+        >
+          REX 50/50 / Not Sure ({fiftyFiftyItems.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setFolder("all")}
+          className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+            folder === "all"
+              ? "bg-slate-800 text-white"
+              : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          All ({items.length})
+        </button>
+      </div>
+
       {error && <AlertBanner variant="error">{error}</AlertBanner>}
 
-      {items.map((item) => (
+      {visibleItems.length === 0 ? (
+        <EmptyState
+          icon={<Inbox className="h-6 w-6" />}
+          title="No leads in this folder"
+          description="Switch folders above to view other enquiries."
+        />
+      ) : (
+        visibleItems.map((item) => (
         <Card key={item.id}>
           <CardContent className="space-y-3 pt-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -119,6 +206,9 @@ export function AdminEnquiriesClient({ items }: { items: AdminEnquiryItem[] }) {
                 <Badge variant={item.status === "new" ? "warning" : "success"}>
                   {item.status.replace(/_/g, " ")}
                 </Badge>
+                {isRexFiftyFiftyLead(item) && (
+                  <Badge variant="warning">REX 50/50</Badge>
+                )}
               </div>
               <span className="text-xs text-slate-400">
                 {new Date(item.created_at).toLocaleDateString()}
@@ -195,6 +285,16 @@ export function AdminEnquiriesClient({ items }: { items: AdminEnquiryItem[] }) {
               >
                 Schedule Site Visit
               </Button>
+              {isRexFiftyFiftyLead(item) && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  isLoading={busyId === item.id}
+                  onClick={() => handlePromoteToStrong(item)}
+                >
+                  Promote to Strong Lead
+                </Button>
+              )}
             </div>
 
             {schedulingId === item.id && (
@@ -224,7 +324,8 @@ export function AdminEnquiriesClient({ items }: { items: AdminEnquiryItem[] }) {
             )}
           </CardContent>
         </Card>
-      ))}
+        ))
+      )}
     </div>
   );
 }

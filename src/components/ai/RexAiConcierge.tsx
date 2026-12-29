@@ -89,6 +89,9 @@ export function RexAiConcierge() {
   const [leadName, setLeadName] = useState("");
   const [leadPhone, setLeadPhone] = useState("");
   const [visitTime, setVisitTime] = useState("");
+  const [leadTimeline, setLeadTimeline] = useState<
+    "immediate" | "1_3_months" | "just_checking"
+  >("immediate");
   const [savingLead, setSavingLead] = useState(false);
   const [leadSavedCode, setLeadSavedCode] = useState<string | null>(null);
 
@@ -425,8 +428,9 @@ export function RexAiConcierge() {
             phone: leadPhone.trim(),
             propertyId: selectedPropertyId,
             budgetLabel: lastBudgetLabel,
-            requirementSummary: lastQuery || "Property enquiry via REX AI Concierge",
+            requirementSummary: lastQuery || "Property enquiry via REX AI",
             preferredVisitTime: visitTime.trim() || null,
+            timeline: leadTimeline,
           },
         }),
       });
@@ -857,6 +861,31 @@ export function RexAiConcierge() {
                     placeholder="Preferred Visit Time (optional)"
                     className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#2DD4BF] focus:outline-none"
                   />
+                  <div className="space-y-1">
+                    <p className="text-[10px] text-slate-400">When are you planning?</p>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(
+                        [
+                          ["immediate", "This Month"],
+                          ["1_3_months", "1–3 Months"],
+                          ["just_checking", "Just Checking"],
+                        ] as const
+                      ).map(([val, label]) => (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => setLeadTimeline(val)}
+                          className={`cursor-pointer rounded-lg border px-1.5 py-1 text-[10px] font-medium ${
+                            leadTimeline === val
+                              ? "border-[#2DD4BF] bg-[#2DD4BF]/15 text-[#2DD4BF]"
+                              : "border-slate-700 bg-[#0B1120] text-slate-300"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <button
                     type="submit"
                     disabled={savingLead}
