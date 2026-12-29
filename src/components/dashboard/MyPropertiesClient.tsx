@@ -48,6 +48,7 @@ export interface MySubmissionItem {
     asking_price: number;
     intent: "sale" | "rent";
     status: string;
+    needsThirtyDayReview?: boolean;
     savesCount: number;
     enquiriesCount: number;
     visitsCount: number;
@@ -59,6 +60,17 @@ export function MyPropertiesClient({ items }: { items: MySubmissionItem[] }) {
   const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [priceDraft, setPriceDraft] = useState("");
+  const [closingId, setClosingId] = useState<string | null>(null);
+  const [closingAction, setClosingAction] = useState<"mark_sold" | "mark_rented">(
+    "mark_sold"
+  );
+  const [soldChannel, setSoldChannel] = useState<
+    "rex" | "other_platform" | "offline"
+  >("rex");
+  const [rexBrokerName, setRexBrokerName] = useState("");
+  const [soldDate, setSoldDate] = useState(() =>
+    new Date().toISOString().slice(0, 10)
+  );
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -68,6 +80,7 @@ export function MyPropertiesClient({ items }: { items: MySubmissionItem[] }) {
       | "update_price"
       | "pause"
       | "resume"
+      | "refresh_to_top"
       | "mark_sold"
       | "mark_rented"
       | "delete_photo"
@@ -89,6 +102,33 @@ export function MyPropertiesClient({ items }: { items: MySubmissionItem[] }) {
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update property.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleConfirmClosure(propertyId: string) {
+    setError(null);
+    setBusyId(propertyId);
+    try {
+      const res = await fetch("/api/properties/manage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          propertyId,
+          action: closingAction,
+          soldChannel,
+          rexBrokerName: soldChannel === "rex" ? rexBrokerName.trim() : "",
+          soldDate,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Update failed.");
+      setClosingId(null);
+      setRexBrokerName("");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to close property.");
     } finally {
       setBusyId(null);
     }
@@ -243,6 +283,41 @@ export function MyPropertiesClient({ items }: { items: MySubmissionItem[] }) {
                 )}
               </div>
 
+              {prop.needsThirtyDayReview && currentStatus === "published" && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950">
+                  <div>
+                    <p className="font-semibold">
+                      30-Day Listing Review: Is this property still available?
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-amber-800">
+                      Refresh it so it appears on top of search again, or mark it Sold/Rented.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      isLoading={isBusy}
+                      leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+                      onClick={() => runAction(prop.id, "refresh_to_top")}
+                    >
+                      Still Available • Refresh to Top
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setClosingId(prop.id);
+                        setClosingAction(
+                          prop.intent === "rent" ? "mark_rented" : "mark_sold"
+                        );
+                      }}
+                    >
+                      Mark {prop.intent === "rent" ? "Rented" : "Sold"}
+                    </Button>
+                  </div>
+                </div>
+              )}
+
               {/* Uploaded Photos (Lister can add replacement photos or delete flagged ones) */}
               <div className="space-y-2 border-t border-slate-100 pt-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -378,6 +453,18 @@ export function MyPropertiesClient({ items }: { items: MySubmissionItem[] }) {
                     size="sm"
                     variant="outline"
                     isLoading={isBusy}
+                    leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+                    onClick={() => runAction(prop.id, "refresh_to_top")}
+                  >
+                    Refresh to Top
+                  </Button>
+                )}
+
+                {currentStatus === "published" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    isLoading={isBusy}
                     leftIcon={<PauseCircle className="h-3.5 w-3.5" />}
                     onClick={() => runAction(prop.id, "pause")}
                   >
@@ -403,7 +490,10 @@ export function MyPropertiesClient({ items }: { items: MySubmissionItem[] }) {
                     variant="secondary"
                     isLoading={isBusy}
                     leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
-                    onClick={() => runAction(prop.id, "mark_sold")}
+                    onClick={() => {
+                      setClosingId(prop.id);
+                      setClosingAction("mark_sold");
+                    }}
                   >
                     Mark Sold
                   </Button>
@@ -415,12 +505,98 @@ export function MyPropertiesClient({ items }: { items: MySubmissionItem[] }) {
                     variant="secondary"
                     isLoading={isBusy}
                     leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
-                    onClick={() => runAction(prop.id, "mark_rented")}
+                    onClick={() => {
+                      setClosingId(prop.id);
+                      setClosingAction("mark_rented");
+                    }}
                   >
                     Mark Rented
                   </Button>
                 )}
               </div>
+
+              {closingId === prop.id && (
+                <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
+                  <p className="font-semibold text-slate-900">
+                    Confirm {closingAction === "mark_rented" ? "Rented" : "Sold"} Details
+                  </p>
+                  <div className="space-y-1.5">
+                    <p className="font-medium text-slate-700">
+                      Where was this property closed?
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      {(
+                        [
+                          ["rex", "Through Royal Estate Connect (REX)"],
+                          ["other_platform", "Through Another Platform"],
+                          ["offline", "Offline / Direct Deal"],
+                        ] as const
+                      ).map(([val, label]) => (
+                        <label
+                          key={val}
+                          className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 font-medium ${
+                            soldChannel === val
+                              ? "border-[#9A7B4F] bg-white text-slate-900"
+                              : "border-slate-200 bg-white/70 text-slate-600"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name={`soldChannel-${prop.id}`}
+                            checked={soldChannel === val}
+                            onChange={() => setSoldChannel(val)}
+                          />
+                          <span>{label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+
+                  {soldChannel === "rex" && (
+                    <div>
+                      <label className="mb-1 block font-medium text-slate-700">
+                        Who was the REX Broker / Coordinator?
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Enter broker / coordinator name..."
+                        value={rexBrokerName}
+                        onChange={(e) => setRexBrokerName(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 sm:max-w-sm"
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="mb-1 block font-medium text-slate-700">
+                      Date of {closingAction === "mark_rented" ? "Renting" : "Sale"}
+                    </label>
+                    <input
+                      type="date"
+                      value={soldDate}
+                      onChange={(e) => setSoldDate(e.target.value)}
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      isLoading={isBusy}
+                      onClick={() => handleConfirmClosure(prop.id)}
+                    >
+                      Confirm &amp; Close Listing
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setClosingId(null)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         );

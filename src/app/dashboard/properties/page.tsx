@@ -31,7 +31,7 @@ export default async function MyPropertiesPage() {
     ? await supabase
         .from("property_submissions")
         .select(
-          "id, submission_code, status, admin_notes, leakage_flags, created_at, properties(id, public_listing_id, title, city, locality, asking_price, intent, status)"
+          "id, submission_code, status, admin_notes, leakage_flags, created_at, properties(id, public_listing_id, title, city, locality, asking_price, intent, status, published_at)"
         )
         .eq("submitted_by", ctx.userId)
         .order("created_at", { ascending: false })
@@ -100,6 +100,9 @@ export default async function MyPropertiesPage() {
   const enquiriesByProp = countByProp(enquiriesRes.data);
   const visitsByProp = countByProp(visitsRes.data);
 
+  const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+  const nowMs = new Date().getTime();
+
   const items: MySubmissionItem[] = (submissions ?? []).map((sub) => {
     const prop = Array.isArray(sub.properties) ? sub.properties[0] : sub.properties;
     const rawFlags = Array.isArray(sub.leakage_flags)
@@ -108,6 +111,16 @@ export default async function MyPropertiesPage() {
     const flaggedPhotoFields = rawFlags
       .map((f) => f.field || "")
       .filter((f) => f.startsWith("photo_"));
+    const publishedAtStr =
+      prop && "published_at" in prop && typeof prop.published_at === "string"
+        ? prop.published_at
+        : null;
+    const needsThirtyDayReview = Boolean(
+      prop &&
+        prop.status === "published" &&
+        publishedAtStr &&
+        nowMs - new Date(publishedAtStr).getTime() >= thirtyDaysMs
+    );
 
     return {
       id: sub.id,
@@ -125,6 +138,7 @@ export default async function MyPropertiesPage() {
             asking_price: Number(prop.asking_price),
             intent: prop.intent as "sale" | "rent",
             status: prop.status,
+            needsThirtyDayReview,
             savesCount: savesByProp.get(prop.id) ?? 0,
             enquiriesCount: enquiriesByProp.get(prop.id) ?? 0,
             visitsCount: visitsByProp.get(prop.id) ?? 0,

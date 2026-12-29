@@ -8,6 +8,7 @@ interface ManagePropertyBody {
     | "update_price"
     | "pause"
     | "resume"
+    | "refresh_to_top"
     | "mark_sold"
     | "mark_rented"
     | "delete_photo"
@@ -18,6 +19,9 @@ interface ManagePropertyBody {
   storagePath?: string;
   publicUrl?: string;
   photoFlags?: LeakageFlag[];
+  soldChannel?: "rex" | "other_platform" | "offline";
+  rexBrokerName?: string;
+  soldDate?: string;
 }
 
 export async function POST(request: Request) {
@@ -44,7 +48,7 @@ export async function POST(request: Request) {
 
   const { data: prop } = await supabase
     .from("properties")
-    .select("id, created_by, status, intent")
+    .select("id, public_listing_id, title, created_by, status, intent")
     .eq("id", body.propertyId)
     .maybeSingle();
 
@@ -237,6 +241,33 @@ export async function POST(request: Request) {
     return NextResponse.json({ askingPrice: nextPrice });
   }
 
+  if (body.action === "refresh_to_top") {
+    if (prop.status !== "published") {
+      return NextResponse.json(
+        { error: "Only published listings can be refreshed to top." },
+        { status: 400 }
+      );
+    }
+
+    const nowIso = new Date().toISOString();
+    const { error: refErr } = await supabase
+      .from("properties")
+      .update({ published_at: nowIso, updated_by: user.id })
+      .eq("id", prop.id);
+
+    if (refErr) return NextResponse.json({ error: refErr.message }, { status: 400 });
+
+    await supabase.from("audit_logs").insert({
+      actor_id: user.id,
+      action: "property_refreshed_to_top",
+      entity_type: "properties",
+      entity_id: prop.id,
+      metadata: { refreshed_at: nowIso },
+    });
+
+    return NextResponse.json({ status: "published", refreshedAt: nowIso });
+  }
+
   const nextStatus =
     body.action === "pause"
       ? "paused"
@@ -253,6 +284,12 @@ export async function POST(request: Request) {
     );
   }
 
+  const isClosing = body.action === "mark_sold" || body.action === "mark_rented";
+  const soldChannel = body.soldChannel || "offline";
+  const rexBrokerName =
+    soldChannel === "rex" ? body.rexBrokerName?.trim() || null : null;
+  const soldDate = body.soldDate?.trim() || new Date().toISOString().slice(0, 10);
+
   const { error: propErr } = await supabase
     .from("properties")
     .update({ status: nextStatus, updated_by: user.id })
@@ -260,17 +297,51 @@ export async function POST(request: Request) {
 
   if (propErr) return NextResponse.json({ error: propErr.message }, { status: 400 });
 
+  const closureSummary = isClosing
+    ? `Closed (${nextStatus}) via ${
+        soldChannel === "rex"
+          ? `Royal Estate Connect${rexBrokerName ? ` • Broker: ${rexBrokerName}` : ""}`
+          : soldChannel === "other_platform"
+            ? "Other Platform"
+            : "Offline / Direct"
+      } on ${soldDate}`
+    : null;
+
   await supabase
     .from("property_submissions")
-    .update({ status: nextStatus })
+    .update(
+      closureSummary
+        ? { status: nextStatus, admin_notes: closureSummary }
+        : { status: nextStatus }
+    )
     .eq("property_id", prop.id);
+
+  if (isClosing) {
+    await supabase.from("enquiries").insert({
+      property_id: prop.id,
+      user_id: user.id,
+      visitor_name: "Lister Closure Report",
+      visitor_phone: "Registered User",
+      message: `[Listing ${nextStatus.toUpperCase()}] ${prop.public_listing_id} (${prop.title}) | ${closureSummary}`,
+      status: "new",
+    });
+  }
 
   await supabase.from("audit_logs").insert({
     actor_id: user.id,
     action: `property_${nextStatus}_by_lister`,
     entity_type: "properties",
     entity_id: prop.id,
-    metadata: { status: nextStatus },
+    metadata: {
+      status: nextStatus,
+      ...(isClosing
+        ? {
+            sold_channel: soldChannel,
+            rex_broker_name: rexBrokerName,
+            sold_date: soldDate,
+          }
+        : {}),
+    },
   });
 
   return NextResponse.json({ status: nextStatus });
