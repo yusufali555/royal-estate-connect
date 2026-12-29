@@ -8,6 +8,7 @@ import type { PublicProperty } from "@/types/database";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent } from "@/components/ui/Card";
 import { EmptyState, AlertBanner } from "@/components/ui/States";
+import { SharePropertyButton } from "@/components/properties/SharePropertyButton";
 
 export async function PublicListingsBrowser({
   title,
@@ -156,12 +157,21 @@ export async function PublicListingsBrowser({
                       </p>
                     )}
                   </div>
-                  <Link
-                    href={`/properties/${item.id}`}
-                    className="inline-flex w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800"
-                  >
-                    View Property &amp; Request Details
-                  </Link>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={`/properties/${item.id}`}
+                      className="inline-flex flex-1 items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800"
+                    >
+                      View Property &amp; Request Details
+                    </Link>
+                    <SharePropertyButton
+                      propertyId={item.id}
+                      title={item.title}
+                      locality={`${item.locality}, ${item.city}`}
+                      priceText={`${formatPrice(Number(item.asking_price))}${item.intent === "rent" ? " / month" : ""}`}
+                      compact
+                    />
+                  </div>
                 </CardContent>
               </Card>
             );

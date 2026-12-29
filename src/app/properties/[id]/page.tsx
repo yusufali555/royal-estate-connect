@@ -12,6 +12,7 @@ import { ApproximateLocationMap } from "@/components/maps/ApproximateLocationMap
 import { LikePropertyButton } from "@/components/marketplace/LikePropertyButton";
 import { PropertyEnquiryForm } from "@/components/marketplace/PropertyEnquiryForm";
 import { PropertyPhotoGallery } from "@/components/properties/PropertyPhotoGallery";
+import { SharePropertyButton } from "@/components/properties/SharePropertyButton";
 import { TranslateListingButton } from "@/components/properties/TranslateListingBlock";
 import { AlertBanner, LoadingState } from "@/components/ui/States";
 
@@ -90,6 +91,12 @@ async function PropertyDetailContent({
           )}
         </div>
         <div className="flex items-center gap-3">
+          <SharePropertyButton
+            propertyId={property.id}
+            title={property.title}
+            locality={`${property.locality}, ${property.city}`}
+            priceText={`${formatPrice(property.asking_price)}${property.intent === "rent" ? " / month" : ""}`}
+          />
           <LikePropertyButton
             propertyId={property.id}
             initialLiked={isLiked}
