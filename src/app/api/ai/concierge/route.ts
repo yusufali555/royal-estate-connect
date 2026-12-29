@@ -24,6 +24,7 @@ interface ConciergeBody {
     requirementSummary: string;
     preferredVisitTime?: string | null;
     timeline?: "immediate" | "1_3_months" | "just_checking";
+    website?: string;
   };
 }
 
@@ -132,6 +133,13 @@ export async function POST(request: Request) {
   // 1. Lead / Requirement / Site Visit Capture -> saved into /admin/enquiries
   // Only saved when user is signed in OR provides a valid mobile number (never anonymous junk).
   if (body.leadCapture) {
+    if (body.leadCapture.website?.trim()) {
+      return NextResponse.json({
+        enquiryCode: "ENQ-BLOCKED",
+        reply: "Thank you! Your request has been received.",
+      });
+    }
+
     const leadRate = checkRateLimit({
       key: `concierge_lead:${clientIp}`,
       limit: 4,
@@ -290,6 +298,12 @@ export async function POST(request: Request) {
   const userMessage = body.message?.trim() || "";
   if (!userMessage) {
     return NextResponse.json({ error: "Message is required." }, { status: 400 });
+  }
+  if (userMessage.length > 500) {
+    return NextResponse.json(
+      { error: "Please keep your message under 500 characters." },
+      { status: 400 }
+    );
   }
 
   if (isConfidentialStrategyQuery(userMessage)) {

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { PUBLIC_PROPERTY_SELECT } from "@/lib/privacy/sanitize";
 import {
@@ -23,6 +24,15 @@ interface RequirementBody {
 }
 
 export async function POST(request: Request) {
+  const ip = getClientIp(request);
+  const rate = checkRateLimit(`req:${ip}`, 10, 10 * 60_000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Too many requirement submissions. Please wait a few minutes." },
+      { status: 429 }
+    );
+  }
+
   const supabase = await createClient();
   if (!supabase) {
     return NextResponse.json({ error: "Database not configured." }, { status: 503 });

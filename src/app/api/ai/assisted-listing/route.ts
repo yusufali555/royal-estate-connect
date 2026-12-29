@@ -4,6 +4,7 @@ import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { sanitizePropertyText } from "@/lib/privacy/leakageCheck";
 import { isLikelyFakePhone } from "@/lib/ai/concierge";
 import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
+import { isValidImageMagicBytes } from "@/lib/security/fileValidation";
 
 const ALLOWED_CATEGORIES = new Set([
   "flat",
@@ -54,6 +55,14 @@ export async function POST(request: Request) {
       { error: "Invalid form submission." },
       { status: 400 }
     );
+  }
+
+  const websiteTrap = String(formData.get("website") || "").trim();
+  if (websiteTrap) {
+    return NextResponse.json({
+      publicListingId: "REX-QUEUED",
+      reply: "Thank you! Your submission has been received.",
+    });
   }
 
   const listerTypeRaw = String(formData.get("listerType") || "owner");
@@ -228,6 +237,9 @@ export async function POST(request: Request) {
     const ext = (file.name.split(".").pop() || "jpg").replace(/[^a-zA-Z0-9]/g, "");
     const storagePath = `rex-assisted/${property.id}/${Date.now()}-${i}.${ext || "jpg"}`;
     const arrayBuffer = await file.arrayBuffer();
+    if (!isValidImageMagicBytes(arrayBuffer)) {
+      continue;
+    }
 
     const { error: uploadErr } = await db.storage
       .from("property-public-media")

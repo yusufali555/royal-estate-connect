@@ -1,8 +1,15 @@
 import { NextResponse } from "next/server";
+import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
 
 const ALLOWED_LANGS = new Set(["en", "hi", "gu", "hinglish"]);
 
 export async function GET(request: Request) {
+  const clientIp = getClientIp(request);
+  const rate = checkRateLimit(`tts:${clientIp}`, 30, 60_000);
+  if (!rate.allowed) {
+    return NextResponse.json({ error: "Too many audio requests." }, { status: 429 });
+  }
+
   const { searchParams } = new URL(request.url);
   const rawText = (searchParams.get("text") || "").trim();
   const rawLang = (searchParams.get("lang") || "en").trim().toLowerCase();

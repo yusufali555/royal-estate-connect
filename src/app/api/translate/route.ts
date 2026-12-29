@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
 
 async function translateText(text: string, targetLang: "hi" | "gu"): Promise<string> {
   if (!text.trim()) return text;
@@ -24,6 +25,12 @@ async function translateText(text: string, targetLang: "hi" | "gu"): Promise<str
 }
 
 export async function POST(request: Request) {
+  const ip = getClientIp(request);
+  const rate = checkRateLimit(`translate:${ip}`, 30, 60_000);
+  if (!rate.allowed) {
+    return NextResponse.json({ error: "Too many translation requests." }, { status: 429 });
+  }
+
   const body = (await request.json()) as {
     title?: string;
     description?: string;
