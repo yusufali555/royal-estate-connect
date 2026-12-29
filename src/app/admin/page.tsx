@@ -249,18 +249,29 @@ export default async function AdminPage() {
     0
   );
 
-  const modules = [
+  const modules: {
+    title: string;
+    desc: string;
+    href: string;
+    icon: typeof FileCheck2;
+    badgeCount?: number;
+    badgeLabel?: string;
+  }[] = [
     {
       title: "Property Approvals",
       desc: "Review submissions, leakage flags, private docs, and publish listings.",
       href: "/admin/approvals",
       icon: FileCheck2,
+      badgeCount: pendingPropsRes.count ?? 0,
+      badgeLabel: "pending",
     },
     {
       title: "Enquiry Inbox",
       desc: "Manage public ENQ-xxxx enquiries, staff assignment, and site visits.",
       href: "/admin/enquiries",
       icon: Inbox,
+      badgeCount: pendingEnqRes.count ?? 0,
+      badgeLabel: "new",
     },
     {
       title: "Requirement Matching",
@@ -273,6 +284,8 @@ export default async function AdminPage() {
       desc: "Manage partnership deals, split agreements, and settlement records.",
       href: "/admin/deals",
       icon: Activity,
+      badgeCount: dealsRes.count ?? 0,
+      badgeLabel: "active",
     },
     {
       title: "Members & Users",
@@ -408,7 +421,14 @@ export default async function AdminPage() {
           <Link key={m.href} href={m.href} className="group">
             <Card className="h-full transition group-hover:border-slate-400">
               <CardContent className="space-y-2 pt-6">
-                <m.icon className="h-5 w-5 text-[#9A7B4F]" />
+                <div className="flex items-center justify-between gap-2">
+                  <m.icon className="h-5 w-5 text-[#9A7B4F]" />
+                  {typeof m.badgeCount === "number" && m.badgeCount > 0 && (
+                    <span className="inline-flex items-center rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
+                      {m.badgeCount} {m.badgeLabel || "new"}
+                    </span>
+                  )}
+                </div>
                 <h2 className="text-base font-semibold text-slate-900 group-hover:text-[#9A7B4F]">
                   {m.title}
                 </h2>
