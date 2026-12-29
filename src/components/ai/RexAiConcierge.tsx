@@ -81,6 +81,7 @@ export function RexAiConcierge() {
   const [lastBudgetLabel, setLastBudgetLabel] = useState<string | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const transcriptRef = useRef("");
   const submittedVoiceRef = useRef(false);
 
@@ -146,6 +147,11 @@ export function RexAiConcierge() {
   }, []);
 
   function stopSpeaking() {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current = null;
+    }
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -153,13 +159,9 @@ export function RexAiConcierge() {
     setSpeakingId(null);
   }
 
-  function toggleSpeakMessage(msg: ChatMessage) {
+  function speakWithBrowserSynth(msg: ChatMessage) {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      pushAssistantNotice("Audio playback is not supported in this browser.");
-      return;
-    }
-    if (speakingId === msg.id) {
-      stopSpeaking();
+      setSpeakingId((cur) => (cur === msg.id ? null : cur));
       return;
     }
 
@@ -211,7 +213,6 @@ export function RexAiConcierge() {
     };
 
     utteranceRef.current = utterance;
-    setSpeakingId(msg.id);
 
     if (wasActive) {
       synth.cancel();
@@ -219,9 +220,44 @@ export function RexAiConcierge() {
         synth.speak(utterance);
       }, 60);
     } else {
-      // Call synchronously inside user tap so iOS Safari & mobile browsers allow audio
       synth.speak(utterance);
     }
+  }
+
+  function toggleSpeakMessage(msg: ChatMessage) {
+    if (typeof window === "undefined") return;
+
+    if (speakingId === msg.id) {
+      stopSpeaking();
+      return;
+    }
+
+    stopSpeaking();
+    setSpeakingId(msg.id);
+
+    // Primary: real server-proxied MP3 audio (works on iOS Safari, Android Chrome, PWAs, and Desktop)
+    const ttsUrl = `/api/ai/tts?lang=${encodeURIComponent(lang)}&text=${encodeURIComponent(
+      msg.text.slice(0, 220)
+    )}`;
+    const audio = new Audio(ttsUrl);
+    audio.playbackRate = 0.94;
+    audioRef.current = audio;
+
+    let fellBack = false;
+    const fallbackToSynth = () => {
+      if (fellBack) return;
+      fellBack = true;
+      audioRef.current = null;
+      speakWithBrowserSynth(msg);
+    };
+
+    audio.onended = () => {
+      audioRef.current = null;
+      setSpeakingId((cur) => (cur === msg.id ? null : cur));
+    };
+    audio.onerror = fallbackToSynth;
+
+    void audio.play().catch(fallbackToSynth);
   }
 
   function pushAssistantNotice(text: string) {
