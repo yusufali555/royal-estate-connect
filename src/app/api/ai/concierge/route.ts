@@ -420,6 +420,31 @@ export async function POST(request: Request) {
     });
   }
 
+  // Require at least one concrete property filter (category, locality, bedrooms, or budget)
+  // so unclear/unrecognized queries never dump random listings.
+  if (
+    !parsed.category &&
+    !parsed.locality &&
+    !parsed.bedrooms &&
+    !parsed.budgetMax
+  ) {
+    const clarifyReply =
+      lang === "hi"
+        ? "कृपया बताएं कि आपको किस प्रकार की प्रॉपर्टी (फ्लैट, बंगला, दुकान, प्लॉट), किस इलाके और किस बजट में चाहिए?"
+        : lang === "gu"
+          ? "કૃપા કરીને જણાવો કે તમને કયા પ્રકારની પ્રોપર્ટી (ફ્લેટ, બંગલો, દુકાન, પ્લોટ), કયા વિસ્તાર અને કયા બજેટમાં જોઈએ છે?"
+          : lang === "hinglish"
+            ? "Please clear karein ki aapko kaunsi property (Flat, Bungalow, Shop, Plot), kis area aur kis budget mein chahiye?"
+            : "Could you please clarify which property type (Flat, Bungalow, Shop, Plot), locality, and budget you are looking for?";
+
+    return NextResponse.json({
+      reply: clarifyReply,
+      matches: [],
+      parsed,
+      suggestedAction: null,
+    });
+  }
+
   // Query ONLY public-safe property columns (zero private data, zero intelligence averages)
   let query = supabase
     .from("properties")
