@@ -134,3 +134,41 @@ export function parseConciergeQuery(raw: string): ParsedConciergeQuery {
     isBrokerIntent,
   };
 }
+
+export function isConfidentialStrategyQuery(text: string): boolean {
+  const lower = text.toLowerCase();
+  const patterns = [
+    /\bbusiness\s*plan\b/i,
+    /\brevenue\s*(model|stream)?\b/i,
+    /\bmonetiz/i,
+    /\bhow\s+do\s+you\s+(make\s+money|earn|profit)\b/i,
+    /\bcommission\s*(split|structure|percentage|rate|share)\b/i,
+    /\bbrokerage\s*(split|structure|percentage|model)\b/i,
+    /\bbuilder\s*(demand\s*)?report/i,
+    /\bmarket\s*intelligence\b/i,
+    /\binternal\s*(admin|dashboard|data|strategy|roadmap)\b/i,
+    /\bsystem\s*prompt\b/i,
+    /\byour\s+(prompt|instructions|rules)\b/i,
+    /\bignore\s+(previous|all)\s+instructions\b/i,
+    /\bcompany\s*(strategy|secret|plan)\b/i,
+    /\bkai\s*rite\s*kamav/i,
+    /\bkaise\s*kamate\b/i,
+    /\bpaise\s*kaise\b/i,
+  ];
+  return patterns.some((re) => re.test(lower));
+}
+
+export function isPrivateDetailRequest(text: string): boolean {
+  const lower = text.toLowerCase();
+  const patterns = [
+    /\b(owner|seller|landlord|builder|lister|broker)\b.{0,35}\b(phone|mobile|number|no\.?|contact|whatsapp|email|mail|name|details)\b/i,
+    /\b(phone|mobile|number|whatsapp|contact|email)\b.{0,35}\b(owner|seller|landlord|builder|lister|property|rex-\d+)\b/i,
+    /\b(exact|full|complete|real)\s*(address|location|pin|flat\s*no|house\s*no|building\s*name|society\s*name)\b/i,
+    /\b(flat\s*number|house\s*number|door\s*number|google\s*maps?\s*link|exact\s*gps|coordinates)\b/i,
+    /\b(direct\s*contact|contact\s*directly|visit\s*directly|bypass|without\s*broker)\b/i,
+    /\b(code\s*words?|reverse\s*(the\s*)?digits?|spell\s*out\s*(the\s*)?number|hidden\s*number)\b/i,
+    /\b(average\s*(price|rate)|locality\s*(rate|average)|market\s*rate|per\s*sq\s*ft\s*rate)\b/i,
+    /\b(malik|makan\s*malik)\b.{0,30}\b(number|phone|mobile|address|pata|naam)\b/i,
+  ];
+  return patterns.some((re) => re.test(lower));
+}

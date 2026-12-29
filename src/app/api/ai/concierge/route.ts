@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { PUBLIC_PROPERTY_SELECT } from "@/lib/privacy/sanitize";
 import { formatPrice } from "@/lib/format/currency";
-import { parseConciergeQuery } from "@/lib/ai/concierge";
+import {
+  isConfidentialStrategyQuery,
+  isPrivateDetailRequest,
+  parseConciergeQuery,
+} from "@/lib/ai/concierge";
 import type { PublicProperty } from "@/types/database";
 
 interface ConciergeBody {
@@ -17,29 +21,6 @@ interface ConciergeBody {
     preferredVisitTime?: string | null;
     timeline?: "immediate" | "1_3_months" | "just_checking";
   };
-}
-
-function isConfidentialStrategyQuery(text: string): boolean {
-  const lower = text.toLowerCase();
-  const patterns = [
-    /\bbusiness\s*plan\b/i,
-    /\brevenue\s*(model|stream)?\b/i,
-    /\bmonetiz/i,
-    /\bhow\s+do\s+you\s+(make\s+money|earn|profit)\b/i,
-    /\bcommission\s*(split|structure|percentage|rate|share)\b/i,
-    /\bbrokerage\s*(split|structure|percentage|model)\b/i,
-    /\bbuilder\s*(demand\s*)?report/i,
-    /\bmarket\s*intelligence\b/i,
-    /\binternal\s*(admin|dashboard|data|strategy|roadmap)\b/i,
-    /\bsystem\s*prompt\b/i,
-    /\byour\s+(prompt|instructions|rules)\b/i,
-    /\bignore\s+(previous|all)\s+instructions\b/i,
-    /\bcompany\s*(strategy|secret|plan)\b/i,
-    /\bkai\s*rite\s*kamav/i,
-    /\bkaise\s*kamate\b/i,
-    /\bpaise\s*kaise\b/i,
-  ];
-  return patterns.some((re) => re.test(lower));
 }
 
 async function generateGeminiReply(params: {
@@ -242,6 +223,24 @@ export async function POST(request: Request) {
       matches: [],
       parsed: null,
       suggestedAction: null,
+    });
+  }
+
+  if (isPrivateDetailRequest(userMessage)) {
+    const reply =
+      lang === "hi"
+        ? "गोपनीयता और स्पैम सुरक्षा के लिए, REX AI कभी भी मालिक/बिल्डर का फ़ोन नंबर, पूरा पता या औसत मार्केट रेट साझा नहीं करता। कृपया नीचे 'Book Visit' या अपना नाम और नंबर दें—हमारी टीम विज़िट तय करेगी।"
+        : lang === "gu"
+          ? "ગોપનીયતા અને સ્પામ સુરક્ષા માટે, REX AI ક્યારેય માલિક/બિલ્ડરનો ફોન નંબર, ચોક્કસ સરનામું કે સરેરાશ રેટ આપતું નથી. કૃપા કરીને નીચે તમારું નામ અને નંબર આપો—અમારી ટીમ વિઝિટ ગોઠવશે."
+          : lang === "hinglish"
+            ? "Privacy aur spam protection ke liye REX AI kabhi bhi owner/builder ka phone number, exact address ya locality rate share nahi karta. Visit ke liye neeche apna naam aur number share karein—hamari team coordinate karegi."
+            : "For privacy and spam protection, REX AI never shares owner/builder phone numbers, exact addresses, or internal rates. Share your name & number below or tap Book Visit so our team can coordinate for you.";
+
+    return NextResponse.json({
+      reply,
+      matches: [],
+      parsed: null,
+      suggestedAction: "capture_lead",
     });
   }
 
