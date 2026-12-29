@@ -78,6 +78,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
   }
 
+  const cleanLocality = (body.locality || "")
+    .trim()
+    .replace(/[^a-zA-Z\s-]/g, "")
+    .slice(0, 20)
+    .trim();
+
   if (
     !body.title ||
     body.title.trim().length < 5 ||
@@ -87,10 +93,24 @@ export async function POST(request: Request) {
     body.askingPrice <= 0 ||
     !body.state?.trim() ||
     !body.city?.trim() ||
-    !body.locality?.trim()
+    !cleanLocality
   ) {
     return NextResponse.json(
-      { error: "Please complete property title, description, price, and locality." },
+      { error: "Please complete property title, description, price, and locality (letters only, max 20 chars)." },
+      { status: 400 }
+    );
+  }
+
+  if (!body.fullAddress?.trim() || body.fullAddress.trim().length < 5) {
+    return NextResponse.json(
+      { error: "Private full exact address is compulsory." },
+      { status: 400 }
+    );
+  }
+
+  if (!Array.isArray(body.media) || body.media.length === 0) {
+    return NextResponse.json(
+      { error: "At least 1 property photograph is compulsory." },
       { status: 400 }
     );
   }

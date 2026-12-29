@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Handshake, Home, Upload } from "lucide-react";
+import { Check, CheckCircle2, Handshake, Home, Upload } from "lucide-react";
 import { CATEGORY_LABELS } from "@/lib/format/currency";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
@@ -94,6 +94,19 @@ export default function SubmitPropertyPage() {
 
     if (!configured) {
       setError("Supabase is not configured. Add credentials to .env.local first.");
+      return;
+    }
+
+    if (!locality.trim() || locality.trim().length > 20) {
+      setError("General Locality must be a short area name (max 20 letters, no numbers).");
+      return;
+    }
+    if (fullAddress.trim().length < 5) {
+      setError("Private Full Exact Address is compulsory.");
+      return;
+    }
+    if (photoFiles.length === 0) {
+      setError("Please upload at least 1 property photograph.");
       return;
     }
 
@@ -539,17 +552,24 @@ export default function SubmitPropertyPage() {
                     onChange={(e) => setCity(e.target.value)}
                   />
                   <Input
-                    label="General Locality (Public)"
+                    label="General Locality (Public) *"
                     required
-                    placeholder="e.g., Juhapura, Sarkhej, Makarba"
+                    maxLength={20}
+                    placeholder="e.g., Juhapura, Sarkhej"
                     value={locality}
-                    onChange={(e) => setLocality(e.target.value)}
+                    onChange={(e) =>
+                      setLocality(
+                        e.target.value.replace(/[^a-zA-Z\s-]/g, "").slice(0, 20)
+                      )
+                    }
+                    helperText="Area name only (max 20 letters, no flat/building numbers)."
                   />
                 </div>
                 <Textarea
-                  label="Private Full Address / Landmark (Optional, Never Shown Publicly)"
+                  label="Private Full Exact Address / Landmark * (Never Shown Publicly)"
+                  required
                   rows={2}
-                  placeholder="Society / Street / Landmark if known..."
+                  placeholder="Flat / House No., Society, Street, Landmark..."
                   value={fullAddress}
                   onChange={(e) => setFullAddress(e.target.value)}
                 />
@@ -565,12 +585,13 @@ export default function SubmitPropertyPage() {
                 <div className="space-y-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
                   <label className="flex items-center gap-2 text-sm font-medium text-slate-800">
                     <Upload className="h-4 w-4 text-[#9A7B4F]" />
-                    Property Photographs (Optional, Auto-watermarked)
+                    Property Photographs <span className="text-red-600">*</span> (Required, Auto-watermarked)
                   </label>
                   <input
                     type="file"
                     accept="image/*"
                     multiple
+                    required={photoFiles.length === 0}
                     onChange={(e) => setPhotoFiles(Array.from(e.target.files || []))}
                     className="block w-full text-xs text-slate-600"
                   />
@@ -599,9 +620,22 @@ export default function SubmitPropertyPage() {
                           : "border-slate-200 bg-white text-slate-800 hover:border-slate-300"
                       }`}
                     >
-                      <div className="flex items-center gap-2 font-semibold text-sm">
-                        <Handshake className="h-4 w-4 text-[#D6B88C]" />
-                        I am a Broker / Referrer
+                      <div className="flex items-center justify-between gap-2 font-semibold text-sm">
+                        <span className="flex items-center gap-2">
+                          <Handshake className="h-4 w-4 text-[#D6B88C]" />
+                          I am a Broker / Referrer
+                        </span>
+                        <span
+                          className={`flex h-5 w-5 items-center justify-center rounded border ${
+                            listerType === "broker_referrer"
+                              ? "border-[#D6B88C] bg-[#D6B88C] text-slate-900"
+                              : "border-slate-300 bg-white"
+                          }`}
+                        >
+                          {listerType === "broker_referrer" && (
+                            <Check className="h-3.5 w-3.5 stroke-[3]" />
+                          )}
+                        </span>
                       </div>
                       <p
                         className={`mt-1.5 text-xs leading-relaxed ${
@@ -622,9 +656,22 @@ export default function SubmitPropertyPage() {
                           : "border-slate-200 bg-white text-slate-800 hover:border-slate-300"
                       }`}
                     >
-                      <div className="flex items-center gap-2 font-semibold text-sm">
-                        <Home className="h-4 w-4 text-[#D6B88C]" />
-                        I am the Property Owner
+                      <div className="flex items-center justify-between gap-2 font-semibold text-sm">
+                        <span className="flex items-center gap-2">
+                          <Home className="h-4 w-4 text-[#D6B88C]" />
+                          I am the Property Owner
+                        </span>
+                        <span
+                          className={`flex h-5 w-5 items-center justify-center rounded border ${
+                            listerType === "owner"
+                              ? "border-[#D6B88C] bg-[#D6B88C] text-slate-900"
+                              : "border-slate-300 bg-white"
+                          }`}
+                        >
+                          {listerType === "owner" && (
+                            <Check className="h-3.5 w-3.5 stroke-[3]" />
+                          )}
+                        </span>
                       </div>
                       <p
                         className={`mt-1.5 text-xs leading-relaxed ${
@@ -678,12 +725,34 @@ export default function SubmitPropertyPage() {
               )}
 
               {step < 4 ? (
-                <Button type="button" onClick={() => setStep(step + 1)}>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    if (step === 3) {
+                      if (!locality.trim() || locality.trim().length > 20) {
+                        setError(
+                          "General Locality must be a short area name (max 20 letters, no numbers)."
+                        );
+                        return;
+                      }
+                      if (fullAddress.trim().length < 5) {
+                        setError("Private Full Exact Address is compulsory.");
+                        return;
+                      }
+                      if (photoFiles.length === 0) {
+                        setError("Please upload at least 1 property photograph.");
+                        return;
+                      }
+                    }
+                    setStep(step + 1);
+                  }}
+                >
                   Continue
                 </Button>
               ) : (
                 <Button type="submit" isLoading={submitting}>
-                  Submit for Admin Review
+                  Publish
                 </Button>
               )}
             </div>
