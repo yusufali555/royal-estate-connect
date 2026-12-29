@@ -5,6 +5,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { InstallAppPrompt } from "@/components/pwa/InstallAppPrompt";
+import { AppSplashScreen } from "@/components/pwa/AppSplashScreen";
 import { LanguageProvider } from "@/components/i18n/LanguageProvider";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { RexAiConcierge } from "@/components/ai/RexAiConcierge";
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Footer />
           <MobileBottomNav />
           <InstallAppPrompt />
+          <AppSplashScreen />
           <NotificationBell />
           <RexAiConcierge />
         </LanguageProvider>
