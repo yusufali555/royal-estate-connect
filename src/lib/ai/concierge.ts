@@ -38,7 +38,7 @@ export function parseConciergeQuery(raw: string): ParsedConciergeQuery {
       lower
     );
   const isListingIntent =
-    /\b(sell my|rent out|list my|upload property|bechna hai|kiraye pe dena|વેચવું|ભાડે આપવું|बेचना)\b/i.test(
+    /\b(sell my|sell property|rent out|list my|list property|list a property|help me list|post property|upload property|bechna|bechni|kiraye pe|bhade pe|વેચવું|વેચવી|ભાડે આપવું|बेचना|बेचनी|किराए पर देना)\b/i.test(
       lower
     );
 
@@ -73,9 +73,9 @@ export function parseConciergeQuery(raw: string): ParsedConciergeQuery {
     category = "warehouse_godown";
   } else if (/\b(plot|land|zameen|jamin|na plot|var)\b/i.test(lower) || /प्लॉट|પ્લોટ|જમીન/.test(text)) {
     category = "land_plot";
-  } else if (/\b(villa|bungalow|independent|house|tenament|makaan)\b/i.test(lower)) {
+  } else if (/\b(villa|bungalow|independent|house|tenament|makaan)\b/i.test(lower) || /मकान|મકાન/.test(text)) {
     category = "independent_house_villa";
-  } else if (/\b(flat|apartment|bhk|home|house)\b/i.test(lower) || /फ्लैट|ફ્લેટ|ઘર/.test(text)) {
+  } else if (/\b(flat|apartment|bhk|home|house)\b/i.test(lower) || /फ्लैट|घर|ફ્લેટ|ઘર/.test(text)) {
     category = "residential_apartment";
   }
 
@@ -218,4 +218,12 @@ export function sanitizeAiReplyText(reply: string | null | undefined): string | 
   }
 
   return trimmed;
+}
+
+export function isGreetingOrHelpQuery(text: string): boolean {
+  const lower = text.trim().toLowerCase();
+  if (!lower) return false;
+  return /^(hi|hello|hey|hii|namaste|namaskar|kem cho|salam|help|how does this work|what can you do|kya kar sakte ho)[!.\s?]*$/i.test(
+    lower
+  );
 }

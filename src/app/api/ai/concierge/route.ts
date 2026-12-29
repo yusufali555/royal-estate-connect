@@ -5,6 +5,7 @@ import { formatPrice } from "@/lib/format/currency";
 import {
   isBulkScrapingQuery,
   isConfidentialStrategyQuery,
+  isGreetingOrHelpQuery,
   isLikelyFakePhone,
   isPrivateDetailRequest,
   parseConciergeQuery,
@@ -363,6 +364,24 @@ export async function POST(request: Request) {
     });
   }
 
+  if (isGreetingOrHelpQuery(userMessage)) {
+    const reply =
+      lang === "hi"
+        ? "नमस्ते! मैं REX AI हूँ। आप मुझसे प्रॉपर्टी खोजने (जैसे: जुहापुरा में 3BHK 65 लाख), विज़िट बुक करने या अपनी प्रॉपर्टी लिस्ट करने के लिए कह सकते हैं।"
+        : lang === "gu"
+          ? "નમસ્તે! હું REX AI છું. તમે મને પ્રોપર્ટી શોધવા (જેમ કે: જુહાપુરામાં 3BHK 65 લાખ), વિઝિટ બુક કરવા અથવા તમારી પ્રોપર્ટી લિસ્ટ કરવા કહી શકો છો."
+          : lang === "hinglish"
+            ? "Hi! Main REX AI hoon. Aap mujhse property search karne (jaise: Juhapura mein 3BHK 65 lakh), visit book karne ya apni property list karne ke liye bol sakte hain."
+            : "Hi! I am REX AI. Ask me to find verified properties (e.g., 3BHK in Juhapura 65 lakh), book a site visit, or help list your property.";
+
+    return NextResponse.json({
+      reply,
+      matches: [],
+      parsed: null,
+      suggestedAction: null,
+    });
+  }
+
   const parsed = parseConciergeQuery(userMessage);
 
   if (parsed.isListingIntent) {
@@ -472,6 +491,6 @@ export async function POST(request: Request) {
       intent: m.intent,
     })),
     parsed,
-    suggestedAction: "capture_lead",
+    suggestedAction: matches.length === 0 ? "capture_lead" : null,
   });
 }

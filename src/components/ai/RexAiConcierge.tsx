@@ -464,13 +464,16 @@ export function RexAiConcierge() {
         setLastBudgetLabel(data.parsed.budgetLabel);
       }
       if (data?.suggestedAction === "capture_lead") {
+        setShowAssistedListing(false);
         setShowLeadForm(true);
       }
       if (data?.suggestedAction === "list_property") {
+        setShowLeadForm(false);
         setAssistedListerType("owner");
         setShowAssistedListing(true);
       }
       if (data?.suggestedAction === "join_broker") {
+        setShowLeadForm(false);
         setAssistedListerType("broker_referrer");
       }
 
@@ -810,18 +813,31 @@ export function RexAiConcierge() {
                               onClick={() => setOpen(false)}
                               className="rounded-md border border-slate-600 bg-[#0B1120] px-2.5 py-1 text-[10px] font-semibold text-slate-200 hover:border-slate-400"
                             >
-                              View
+                              {lang === "hi"
+                                ? "देखें"
+                                : lang === "gu"
+                                  ? "જુઓ"
+                                  : lang === "hinglish"
+                                    ? "Dekhein"
+                                    : "View"}
                             </Link>
                             <button
                               type="button"
                               onClick={() => {
+                                setShowAssistedListing(false);
                                 setSelectedPropertyId(m.id);
                                 setShowLeadForm(true);
                               }}
                               className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-emerald-500"
                             >
                               <CalendarClock className="h-3 w-3" />
-                              Book Visit
+                              {lang === "hi"
+                                ? "विज़िट बुक करें"
+                                : lang === "gu"
+                                  ? "વિઝિટ બુક કરો"
+                                  : lang === "hinglish"
+                                    ? "Visit Book Karein"
+                                    : "Book Visit"}
                             </button>
                           </div>
                         </div>
@@ -848,7 +864,15 @@ export function RexAiConcierge() {
               ))}
 
               {loading && (
-                <p className="text-[11px] italic text-[#2DD4BF]">Thinking...</p>
+                <p className="text-[11px] italic text-[#2DD4BF]">
+                  {lang === "hi"
+                    ? "सोच रहा हूँ..."
+                    : lang === "gu"
+                      ? "વિચારી રહ્યો છું..."
+                      : lang === "hinglish"
+                        ? "Soch raha hoon..."
+                        : "Thinking..."}
+                </p>
               )}
 
               {showMicHelp && (
@@ -937,14 +961,28 @@ export function RexAiConcierge() {
                   className="space-y-2 rounded-xl border border-emerald-500/35 bg-[#131D31] p-3 text-xs"
                 >
                   <p className="font-semibold text-white">
-                    Save Requirement / Book Visit
+                    {lang === "hi"
+                      ? "ज़रूरत सेव करें / विज़िट बुक करें"
+                      : lang === "gu"
+                        ? "જરૂરિયાત સેવ કરો / વિઝિટ બુક કરો"
+                        : lang === "hinglish"
+                          ? "Requirement Save Karein / Visit Book Karein"
+                          : "Save Requirement / Book Visit"}
                   </p>
                   <input
                     type="text"
                     required
                     value={leadName}
                     onChange={(e) => setLeadName(e.target.value)}
-                    placeholder="Your Name"
+                    placeholder={
+                      lang === "hi"
+                        ? "आपका नाम"
+                        : lang === "gu"
+                          ? "તમારું નામ"
+                          : lang === "hinglish"
+                            ? "Aapka Naam"
+                            : "Your Name"
+                    }
                     className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#2DD4BF] focus:outline-none"
                   />
                   <input
@@ -952,24 +990,75 @@ export function RexAiConcierge() {
                     required
                     value={leadPhone}
                     onChange={(e) => setLeadPhone(e.target.value)}
-                    placeholder="Mobile Number"
+                    placeholder={
+                      lang === "hi"
+                        ? "मोबाइल नंबर"
+                        : lang === "gu"
+                          ? "મોબાઇલ નંબર"
+                          : lang === "hinglish"
+                            ? "Mobile Number"
+                            : "Mobile Number"
+                    }
                     className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#2DD4BF] focus:outline-none"
                   />
                   <input
                     type="text"
                     value={visitTime}
                     onChange={(e) => setVisitTime(e.target.value)}
-                    placeholder="Preferred Visit Time (optional)"
+                    placeholder={
+                      lang === "hi"
+                        ? "विज़िट का समय (वैकल्पिक)"
+                        : lang === "gu"
+                          ? "વિઝિટનો સમય (વૈકલ્પિક)"
+                          : lang === "hinglish"
+                            ? "Visit ka Time (optional)"
+                            : "Preferred Visit Time (optional)"
+                    }
                     className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#2DD4BF] focus:outline-none"
                   />
                   <div className="space-y-1">
-                    <p className="text-[10px] text-slate-400">When are you planning?</p>
+                    <p className="text-[10px] text-slate-400">
+                      {lang === "hi"
+                        ? "आप कब तक प्लान कर रहे हैं?"
+                        : lang === "gu"
+                          ? "તમે ક્યારે પ્લાન કરી રહ્યા છો?"
+                          : lang === "hinglish"
+                            ? "Kab tak plan kar rahe hain?"
+                            : "When are you planning?"}
+                    </p>
                     <div className="grid grid-cols-3 gap-1">
                       {(
                         [
-                          ["immediate", "This Month"],
-                          ["1_3_months", "1–3 Months"],
-                          ["just_checking", "Just Checking"],
+                          [
+                            "immediate",
+                            lang === "hi"
+                              ? "इस महीने"
+                              : lang === "gu"
+                                ? "આ મહિને"
+                                : lang === "hinglish"
+                                  ? "Is Mahine"
+                                  : "This Month",
+                          ],
+                          [
+                            "1_3_months",
+                            lang === "hi"
+                              ? "1–3 महीने"
+                              : lang === "gu"
+                                ? "1–3 મહિના"
+                                : lang === "hinglish"
+                                  ? "1–3 Mahine"
+                                  : "1–3 Months",
+                          ],
+                          [
+                            "just_checking",
+                            lang === "hi"
+                              ? "बस देख रहे हैं"
+                              : lang === "gu"
+                                ? "બસ જોઉં છું"
+                                : lang === "hinglish"
+                                  ? "Bas Dekh Rahe"
+                                  : "Just Checking",
+                          ],
                         ] as const
                       ).map(([val, label]) => (
                         <button
@@ -993,7 +1082,19 @@ export function RexAiConcierge() {
                     className="inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    {savingLead ? "Saving..." : "Submit to REX Team"}
+                    {savingLead
+                      ? lang === "hi"
+                        ? "सेव हो रहा है..."
+                        : lang === "gu"
+                          ? "સેવ થઈ રહ્યું છે..."
+                          : "Saving..."
+                      : lang === "hi"
+                        ? "REX टीम को भेजें"
+                        : lang === "gu"
+                          ? "REX ટીમને મોકલો"
+                          : lang === "hinglish"
+                            ? "REX Team Ko Bhejein"
+                            : "Submit to REX Team"}
                   </button>
                 </form>
               )}
@@ -1034,7 +1135,13 @@ export function RexAiConcierge() {
                           : "border-slate-700 bg-[#0B1120] text-slate-300"
                       }`}
                     >
-                      Property Owner
+                      {lang === "hi"
+                        ? "प्रॉपर्टी मालिक"
+                        : lang === "gu"
+                          ? "પ્રોપર્ટી માલિક"
+                          : lang === "hinglish"
+                            ? "Property Owner"
+                            : "Property Owner"}
                     </button>
                     <button
                       type="button"
@@ -1045,7 +1152,11 @@ export function RexAiConcierge() {
                           : "border-slate-700 bg-[#0B1120] text-slate-300"
                       }`}
                     >
-                      Broker / Referrer
+                      {lang === "hi"
+                        ? "ब्रोकर / रेफ़रर"
+                        : lang === "gu"
+                          ? "બ્રોકર / રેફરર"
+                          : "Broker / Referrer"}
                     </button>
                   </div>
 
@@ -1060,7 +1171,7 @@ export function RexAiConcierge() {
                           : "border-slate-700 bg-[#0B1120] text-slate-300"
                       }`}
                     >
-                      Sell
+                      {lang === "hi" ? "बेचें" : lang === "gu" ? "વેચો" : lang === "hinglish" ? "Bechna Hai" : "Sell"}
                     </button>
                     <button
                       type="button"
@@ -1071,7 +1182,7 @@ export function RexAiConcierge() {
                           : "border-slate-700 bg-[#0B1120] text-slate-300"
                       }`}
                     >
-                      Rent
+                      {lang === "hi" ? "किराया" : lang === "gu" ? "ભાડું" : lang === "hinglish" ? "Kiraye Pe" : "Rent"}
                     </button>
                   </div>
 
@@ -1134,7 +1245,13 @@ export function RexAiConcierge() {
                     <span>
                       {assistedPhotos.length > 0
                         ? `${assistedPhotos.length} photo(s) selected`
-                        : "Add Photos from Phone (up to 5)"}
+                        : lang === "hi"
+                          ? "फ़ोन से फोटो जोड़ें (अधिकतम 5)"
+                          : lang === "gu"
+                            ? "ફોનમાંથી ફોટા ઉમેરો (વધુમાં વધુ 5)"
+                            : lang === "hinglish"
+                              ? "Phone Se Photos Daalein (max 5)"
+                              : "Add Photos from Phone (up to 5)"}
                     </span>
                     <input
                       type="file"

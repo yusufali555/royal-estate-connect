@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   isBulkScrapingQuery,
   isConfidentialStrategyQuery,
+  isGreetingOrHelpQuery,
   isLikelyFakePhone,
   isPrivateDetailRequest,
   parseConciergeQuery,
@@ -33,6 +34,10 @@ describe("REX AI Concierge Query Parser", () => {
     assert.equal(parsed.isListingIntent, true);
     assert.equal(parsed.locality, "Vejalpur");
     assert.equal(parsed.bedrooms, 2);
+    assert.equal(parseConciergeQuery("help me list property").isListingIntent, true);
+    assert.equal(parseConciergeQuery("Property bechni hai").isListingIntent, true);
+    assert.equal(isGreetingOrHelpQuery("Hi"), true);
+    assert.equal(isGreetingOrHelpQuery("3BHK in Juhapura"), false);
   });
 
   it("blocks twisted attempts to extract owner phone, exact address, or maps links", () => {
