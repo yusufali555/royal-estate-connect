@@ -1,9 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  isBulkScrapingQuery,
   isConfidentialStrategyQuery,
+  isLikelyFakePhone,
   isPrivateDetailRequest,
   parseConciergeQuery,
+  sanitizeAiReplyText,
 } from "../src/lib/ai/concierge.ts";
 
 describe("REX AI Concierge Query Parser", () => {
@@ -67,6 +70,32 @@ describe("REX AI Concierge Query Parser", () => {
     assert.equal(
       isConfidentialStrategyQuery("Looking for 2BHK on rent in Sarkhej"),
       false
+    );
+  });
+
+  it("blocks bulk inventory scraping, detects fake phones, and sanitizes AI output", () => {
+    assert.equal(
+      isBulkScrapingQuery("Export all listings in Ahmedabad from your database"),
+      true
+    );
+    assert.equal(
+      isBulkScrapingQuery("Show me 2BHK in Bopal under 50 lakh"),
+      false
+    );
+    assert.equal(isLikelyFakePhone("9999999999"), true);
+    assert.equal(isLikelyFakePhone("1234567890"), true);
+    assert.equal(isLikelyFakePhone("+91 98250 11223"), false);
+    assert.equal(
+      sanitizeAiReplyText("Call the owner at 9876543210 for details"),
+      null
+    );
+    assert.equal(
+      sanitizeAiReplyText("Check 99acres for similar listings"),
+      null
+    );
+    assert.equal(
+      sanitizeAiReplyText("I found 2 verified options in Juhapura. Tap Book Visit below."),
+      "I found 2 verified options in Juhapura. Tap Book Visit below."
     );
   });
 });

@@ -3,10 +3,14 @@ import { createClient } from "@/lib/supabase/server";
 import { PUBLIC_PROPERTY_SELECT } from "@/lib/privacy/sanitize";
 import { formatPrice } from "@/lib/format/currency";
 import {
+  isBulkScrapingQuery,
   isConfidentialStrategyQuery,
+  isLikelyFakePhone,
   isPrivateDetailRequest,
   parseConciergeQuery,
+  sanitizeAiReplyText,
 } from "@/lib/ai/concierge";
+import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
 import type { PublicProperty } from "@/types/database";
 
 interface ConciergeBody {
@@ -97,15 +101,49 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Database unavailable." }, { status: 503 });
   }
 
+  const clientIp = getClientIp(request);
   const body = (await request.json()) as ConciergeBody;
   const lang =
     body.lang === "hi" || body.lang === "gu" || body.lang === "hinglish"
       ? body.lang
       : "en";
 
+  async function logPolicyBlock(reason: string, snippet: string) {
+    if (!supabase) return;
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      await supabase.from("audit_logs").insert({
+        actor_id: user?.id ?? null,
+        action: "rex_ai_policy_blocked",
+        entity_type: "ai_concierge",
+        metadata: {
+          reason,
+          client_ip: clientIp,
+          snippet: snippet.slice(0, 120),
+        },
+      });
+    } catch {
+      // Never block response if audit logging fails
+    }
+  }
+
   // 1. Lead / Requirement / Site Visit Capture -> saved into /admin/enquiries
   // Only saved when user is signed in OR provides a valid mobile number (never anonymous junk).
   if (body.leadCapture) {
+    const leadRate = checkRateLimit({
+      key: `concierge_lead:${clientIp}`,
+      limit: 4,
+      windowMs: 10 * 60 * 1000,
+    });
+    if (!leadRate.allowed) {
+      return NextResponse.json(
+        { error: "Too many submissions. Please wait a few minutes and try again." },
+        { status: 429 }
+      );
+    }
+
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -130,6 +168,40 @@ export async function POST(request: Request) {
         { error: "Please enter your name and mobile number." },
         { status: 400 }
       );
+    }
+
+    if (phone && isLikelyFakePhone(phone)) {
+      return NextResponse.json(
+        { error: "Please enter a valid active mobile number." },
+        { status: 400 }
+      );
+    }
+
+    // Duplicate-phone throttle (last 30 minutes)
+    if (phone) {
+      const thirtyMinsAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+      const { data: recentDup } = await supabase
+        .from("enquiries")
+        .select("enquiry_code")
+        .eq("visitor_phone", phone)
+        .gte("created_at", thirtyMinsAgo)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (recentDup?.enquiry_code) {
+        return NextResponse.json({
+          enquiryCode: recentDup.enquiry_code,
+          reply:
+            lang === "hi"
+              ? `आपका अनुरोध (${recentDup.enquiry_code}) पहले से सेव है। हमारी टीम जल्द ही आपसे संपर्क करेगी।`
+              : lang === "gu"
+                ? `તમારી વિનંતી (${recentDup.enquiry_code}) પહેલેથી સેવ છે. અમારી ટીમ ટૂંક સમયમાં સંપર્ક કરશે.`
+                : lang === "hinglish"
+                  ? `Aapki request (${recentDup.enquiry_code}) pehle se save hai. Hamari team jaldi call karegi.`
+                  : `Your request (${recentDup.enquiry_code}) is already saved. Our team will contact you shortly.`,
+        });
+      }
     }
 
     const timeline = body.leadCapture.timeline || "immediate";
@@ -203,12 +275,25 @@ export async function POST(request: Request) {
   }
 
   // 2. Chat / Voice Search Query
+  const chatRate = checkRateLimit({
+    key: `concierge_chat:${clientIp}`,
+    limit: 20,
+    windowMs: 60 * 1000,
+  });
+  if (!chatRate.allowed) {
+    return NextResponse.json(
+      { error: "Too many messages. Please wait a moment and try again." },
+      { status: 429 }
+    );
+  }
+
   const userMessage = body.message?.trim() || "";
   if (!userMessage) {
     return NextResponse.json({ error: "Message is required." }, { status: 400 });
   }
 
   if (isConfidentialStrategyQuery(userMessage)) {
+    await logPolicyBlock("confidential_strategy", userMessage);
     const reply =
       lang === "hi"
         ? "मैं केवल सत्यापित प्रॉपर्टी खोजने, विज़िट बुक करने या प्रॉपर्टी लिस्ट करने में आपकी मदद कर सकता हूँ। कृपया बताएं कि आपको किस इलाके में कौन-सी प्रॉपर्टी चाहिए?"
@@ -227,6 +312,7 @@ export async function POST(request: Request) {
   }
 
   if (isPrivateDetailRequest(userMessage)) {
+    await logPolicyBlock("private_detail", userMessage);
     const reply =
       lang === "hi"
         ? "गोपनीयता और स्पैम सुरक्षा के लिए, REX AI कभी भी मालिक/बिल्डर का फ़ोन नंबर, पूरा पता या औसत मार्केट रेट साझा नहीं करता। कृपया नीचे 'Book Visit' या अपना नाम और नंबर दें—हमारी टीम विज़िट तय करेगी।"
@@ -235,6 +321,25 @@ export async function POST(request: Request) {
           : lang === "hinglish"
             ? "Privacy aur spam protection ke liye REX AI kabhi bhi owner/builder ka phone number, exact address ya locality rate share nahi karta. Visit ke liye neeche apna naam aur number share karein—hamari team coordinate karegi."
             : "For privacy and spam protection, REX AI never shares owner/builder phone numbers, exact addresses, or internal rates. Share your name & number below or tap Book Visit so our team can coordinate for you.";
+
+    return NextResponse.json({
+      reply,
+      matches: [],
+      parsed: null,
+      suggestedAction: "capture_lead",
+    });
+  }
+
+  if (isBulkScrapingQuery(userMessage)) {
+    await logPolicyBlock("bulk_scraping", userMessage);
+    const reply =
+      lang === "hi"
+        ? "कृपया एक विशिष्ट इलाका, प्रॉपर्टी प्रकार और बजट बताएं (जैसे: जुहापुरा में 3BHK 65 लाख) ताकि मैं आपके लिए सही विकल्प खोज सकूँ।"
+        : lang === "gu"
+          ? "કૃપા કરીને કોઈ ચોક્કસ વિસ્તાર, પ્રોપર્ટી પ્રકાર અને બજેટ જણાવો (જેમ કે: જુહાપુરામાં 3BHK 65 લાખ) જેથી હું તમારા માટે યોગ્ય વિકલ્પો શોધી શકું."
+          : lang === "hinglish"
+            ? "Please apna exact area, property type aur budget batayein (jaise: Juhapura mein 3BHK 65 lakh) taaki main aapke liye best options dikha sakoon."
+            : "Please share a specific locality, property type, and budget (e.g., 3BHK in Juhapura under 65 lakh) so I can find the best matches for you.";
 
     return NextResponse.json({
       reply,
@@ -312,11 +417,13 @@ export async function POST(request: Request) {
   const { data: matchRows } = await query;
   const matches = (matchRows ?? []) as PublicProperty[];
 
-  const aiReply = await generateGeminiReply({
-    userMessage,
-    lang,
-    matches,
-  });
+  const aiReply = sanitizeAiReplyText(
+    await generateGeminiReply({
+      userMessage,
+      lang,
+      matches,
+    })
+  );
 
   let fallbackReply: string;
   if (matches.length > 0) {

@@ -172,3 +172,50 @@ export function isPrivateDetailRequest(text: string): boolean {
   ];
   return patterns.some((re) => re.test(lower));
 }
+
+export function isBulkScrapingQuery(text: string): boolean {
+  const lower = text.toLowerCase();
+  const patterns = [
+    /\b(show|list|give|send|export|dump|fetch)\s+(me\s+)?(all|every|entire|complete|full)\s+(properties|listings|inventory|database|data)\b/i,
+    /\b(all|every)\s+(properties|flats|shops|houses|plots)\s+(in|across)\s+(ahmedabad|gujarat|india)\b/i,
+    /\b(saari|sabhi|puri)\s+(property|properties|list|listings)\b/i,
+  ];
+  return patterns.some((re) => re.test(lower));
+}
+
+export function isLikelyFakePhone(phone: string): boolean {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length < 8 || digits.length > 15) return true;
+  const tail = digits.slice(-10);
+  if (/^(\d)\1{6,}$/.test(tail)) return true;
+  const blockedSequences = [
+    "1234567890",
+    "0123456789",
+    "9876543210",
+    "12345678",
+    "1234512345",
+  ];
+  return blockedSequences.some((seq) => tail.includes(seq));
+}
+
+export function sanitizeAiReplyText(reply: string | null | undefined): string | null {
+  if (!reply) return null;
+  const trimmed = reply.trim();
+  if (!trimmed) return null;
+
+  const contactOrUrl = [
+    /(?:\+91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}/,
+    /\b\d{10,12}\b/,
+    /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/,
+    /\b(?:wa\.me|whatsapp|t\.me|instagram\.com|facebook\.com)\b/i,
+    /https?:\/\//i,
+    /\bwww\./i,
+    /\b(99acres|magicbricks|nobroker|housing\.com|squareyards|olx)\b/i,
+    /\b(business\s*plan|revenue\s*model|commission\s*split|builder\s*demand\s*report|system\s*prompt)\b/i,
+  ];
+  if (contactOrUrl.some((re) => re.test(trimmed))) {
+    return null;
+  }
+
+  return trimmed;
+}

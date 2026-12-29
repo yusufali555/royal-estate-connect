@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { sanitizePropertyText } from "@/lib/privacy/leakageCheck";
+import { isLikelyFakePhone } from "@/lib/ai/concierge";
+import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
 
 const ALLOWED_CATEGORIES = new Set([
   "flat",
@@ -20,6 +22,19 @@ function lastTenDigits(phone: string): string {
 }
 
 export async function POST(request: Request) {
+  const clientIp = getClientIp(request);
+  const rate = checkRateLimit({
+    key: `assisted_listing:${clientIp}`,
+    limit: 3,
+    windowMs: 10 * 60 * 1000,
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Too many submissions. Please wait a few minutes before submitting again." },
+      { status: 429 }
+    );
+  }
+
   const supabase = await createClient();
   const adminClient = tryCreateAdminClient();
   const db = adminClient ?? supabase;
@@ -64,6 +79,13 @@ export async function POST(request: Request) {
   if (!locality || !ownerName || ownerMobile.replace(/\D/g, "").length < 8) {
     return NextResponse.json(
       { error: "Please enter locality, your name, and a valid mobile number." },
+      { status: 400 }
+    );
+  }
+
+  if (isLikelyFakePhone(ownerMobile)) {
+    return NextResponse.json(
+      { error: "Please enter a valid active mobile number." },
       { status: 400 }
     );
   }

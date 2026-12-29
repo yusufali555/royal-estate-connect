@@ -1,25 +1,53 @@
-const hits = new Map<string, { count: number; resetAt: number }>();
+interface RateBucket {
+  timestamps: number[];
+}
+
+const buckets = new Map<string, RateBucket>();
+
+export function getClientIp(request: Request): string {
+  const fwd = request.headers.get("x-forwarded-for");
+  if (fwd) {
+    const first = fwd.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return request.headers.get("x-real-ip")?.trim() || "unknown";
+}
 
 /**
- * Simple sliding-window in-memory rate limiter for serverless/edge protection.
+ * In-memory sliding-window rate limiter per serverless instance.
  */
 export function checkRateLimit(
-  key: string,
-  limit = 10,
-  windowMs = 60_000
+  keyOrParams: string | { key: string; limit: number; windowMs: number },
+  limitArg?: number,
+  windowMsArg?: number
 ): { allowed: boolean; remaining: number } {
+  const key =
+    typeof keyOrParams === "string" ? keyOrParams : keyOrParams.key;
+  const limit =
+    typeof keyOrParams === "string" ? (limitArg ?? 10) : keyOrParams.limit;
+  const windowMs =
+    typeof keyOrParams === "string"
+      ? (windowMsArg ?? 60_000)
+      : keyOrParams.windowMs;
+
   const now = Date.now();
-  const entry = hits.get(key);
+  const cutoff = now - windowMs;
+  const existing = buckets.get(key)?.timestamps ?? [];
+  const recent = existing.filter((ts) => ts > cutoff);
 
-  if (!entry || entry.resetAt <= now) {
-    hits.set(key, { count: 1, resetAt: now + windowMs });
-    return { allowed: true, remaining: limit - 1 };
-  }
-
-  if (entry.count >= limit) {
+  if (recent.length >= limit) {
+    buckets.set(key, { timestamps: recent });
     return { allowed: false, remaining: 0 };
   }
 
-  entry.count += 1;
-  return { allowed: true, remaining: limit - entry.count };
+  recent.push(now);
+  buckets.set(key, { timestamps: recent });
+
+  // Prevent unbounded map growth across long-lived processes
+  if (buckets.size > 5000) {
+    const firstKey = buckets.keys().next().value;
+    if (firstKey) buckets.delete(firstKey);
+  }
+
+  return { allowed: true, remaining: Math.max(0, limit - recent.length) };
 }
