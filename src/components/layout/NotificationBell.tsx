@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Bell, CheckCheck, X } from "lucide-react";
 
 interface NotificationItem {
@@ -60,6 +60,7 @@ function clampY(y: number): number {
 }
 
 export function NotificationBell() {
+  const pathname = usePathname();
   const router = useRouter();
   const [signedIn, setSignedIn] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -158,7 +159,7 @@ export function NotificationBell() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  if (!signedIn) return null;
+  if (pathname.startsWith("/admin") || !signedIn) return null;
 
   async function handleMarkAllRead() {
     setUnreadCount(0);

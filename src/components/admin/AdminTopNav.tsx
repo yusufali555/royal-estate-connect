@@ -118,10 +118,23 @@ export function AdminTopNav() {
   });
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [soundPreset, setSoundPreset] = useState<AlertSoundPreset>("loud_bell");
-  const [toasts, setToasts] = useState<ToastAlert[]>([]);
+  const [alerts, setAlerts] = useState<ToastAlert[]>([]);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [dock, setDock] = useState<{ side: "left" | "right"; y: number }>({
+    side: "right",
+    y: 120,
+  });
+  const [dragging, setDragging] = useState(false);
 
   const soundRef = useRef(soundEnabled);
   const presetRef = useRef<AlertSoundPreset>(soundPreset);
+  const dragStateRef = useRef<{
+    pointerId: number;
+    startPointerX: number;
+    startPointerY: number;
+    startY: number;
+    moved: boolean;
+  } | null>(null);
 
   const lastSeenRef = useRef<{
     enquiryId: string | null;
@@ -136,11 +149,52 @@ export function AdminTopNav() {
   });
 
   const pushToast = useCallback((toast: ToastAlert) => {
-    setToasts((prev) => [toast, ...prev].slice(0, 3));
+    setAlerts((prev) => [toast, ...prev].slice(0, 10));
     if (soundRef.current) {
       playAlertSound(presetRef.current);
     }
   }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const clampY = (y: number) =>
+      Math.min(Math.max(8, y), Math.max(8, window.innerHeight - 44));
+    const frame = window.requestAnimationFrame(() => {
+      try {
+        const saved = window.localStorage.getItem("rex_admin_notif_dock_v1");
+        if (saved) {
+          const parsed = JSON.parse(saved) as { side?: string; y?: number };
+          if (
+            (parsed.side === "left" || parsed.side === "right") &&
+            typeof parsed.y === "number"
+          ) {
+            setDock({ side: parsed.side, y: clampY(parsed.y) });
+            return;
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+      setDock({ side: "right", y: clampY(120) });
+    });
+    function onResize() {
+      setDock((prev) => ({ ...prev, y: clampY(prev.y) }));
+    }
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!alertsOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setAlertsOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [alertsOpen]);
 
   const fetchAlerts = useCallback(async () => {
     try {
@@ -444,48 +498,225 @@ export function AdminTopNav() {
         </div>
       </div>
 
-      {/* Live High-Priority Pop-Up Toasts */}
-      {toasts.length > 0 && (
-        <div className="fixed bottom-16 right-4 z-50 flex w-80 flex-col gap-2.5 lg:bottom-5">
-          {toasts.map((t) => (
-            <div
-              key={t.id}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xl"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-start gap-2.5">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-[#D6B88C]">
-                    <Bell className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900">{t.title}</p>
-                    <p className="mt-0.5 text-xs text-slate-600">{t.description}</p>
-                    <Link
-                      href={t.href}
-                      onClick={() =>
-                        setToasts((prev) => prev.filter((x) => x.id !== t.id))
-                      }
-                      className="mt-2 inline-block rounded-md bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
-                    >
-                      Open Tab
-                    </Link>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setToasts((prev) => prev.filter((x) => x.id !== t.id))
+      {/* Edge-Docked Side Notification Bar (Left or Right) */}
+      {(() => {
+        const totalPending =
+          counts.enquiries +
+          counts.matching +
+          counts.approvals +
+          counts.deals +
+          counts.verification;
+        const badgeCount = alerts.length > 0 ? alerts.length : totalPending;
+        const isLeft = dock.side === "left";
+        const clampY = (y: number) =>
+          typeof window === "undefined"
+            ? y
+            : Math.min(Math.max(8, y), Math.max(8, window.innerHeight - 44));
+        const getNextDock = (clientX: number, dy: number, startY: number) => ({
+          side: (typeof window !== "undefined" && clientX < window.innerWidth / 2
+            ? "left"
+            : "right") as "left" | "right",
+          y: clampY(startY + dy),
+        });
+
+        return (
+          <>
+            {!alertsOpen && (
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  if (e.button !== 0 && e.pointerType === "mouse") return;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  dragStateRef.current = {
+                    pointerId: e.pointerId,
+                    startPointerX: e.clientX,
+                    startPointerY: e.clientY,
+                    startY: dock.y,
+                    moved: false,
+                  };
+                  setDragging(true);
+                }}
+                onPointerMove={(e) => {
+                  const drag = dragStateRef.current;
+                  if (!drag || drag.pointerId !== e.pointerId) return;
+                  const dx = e.clientX - drag.startPointerX;
+                  const dy = e.clientY - drag.startPointerY;
+                  if (!drag.moved && Math.hypot(dx, dy) > 5) drag.moved = true;
+                  if (drag.moved) setDock(getNextDock(e.clientX, dy, drag.startY));
+                }}
+                onPointerUp={(e) => {
+                  const drag = dragStateRef.current;
+                  if (!drag || drag.pointerId !== e.pointerId) return;
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                    e.currentTarget.releasePointerCapture(e.pointerId);
                   }
-                  aria-label="Dismiss notification"
-                  className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                  dragStateRef.current = null;
+                  setDragging(false);
+                  if (!drag.moved) {
+                    setAlertsOpen(true);
+                    return;
+                  }
+                  const finalDock = getNextDock(
+                    e.clientX,
+                    e.clientY - drag.startPointerY,
+                    drag.startY
+                  );
+                  setDock(finalDock);
+                  try {
+                    window.localStorage.setItem(
+                      "rex_admin_notif_dock_v1",
+                      JSON.stringify(finalDock)
+                    );
+                  } catch {
+                    // ignore
+                  }
+                }}
+                onPointerCancel={(e) => {
+                  const drag = dragStateRef.current;
+                  if (!drag || drag.pointerId !== e.pointerId) return;
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  }
+                  dragStateRef.current = null;
+                  setDragging(false);
+                }}
+                aria-label="Open Admin Side Notification Bar"
+                title="Drag up/down or to left/right edge • Click to open notifications"
+                style={
+                  isLeft
+                    ? { left: 0, top: `${dock.y}px` }
+                    : { right: 0, top: `${dock.y}px` }
+                }
+                className={`fixed z-40 flex h-9 w-[34px] touch-none select-none items-center justify-center border-[#9A7B4F]/40 bg-[#0F172A] text-white shadow-md hover:bg-slate-800 ${
+                  isLeft
+                    ? "rounded-r-xl border border-l-0"
+                    : "rounded-l-xl border border-r-0"
+                } ${dragging ? "cursor-grabbing scale-105" : "cursor-grab"}`}
+              >
+                <Bell className="h-4 w-4 text-[#E5C99B]" />
+                {badgeCount > 0 && (
+                  <span
+                    className={`absolute -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white shadow-sm ${
+                      isLeft ? "right-0.5" : "left-0.5"
+                    }`}
+                  >
+                    {badgeCount > 99 ? "99+" : badgeCount}
+                  </span>
+                )}
+              </button>
+            )}
+
+            {alertsOpen && (
+              <>
+                <div
+                  onClick={() => setAlertsOpen(false)}
+                  aria-hidden="true"
+                  className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-[1px]"
+                />
+                <aside
+                  role="dialog"
+                  aria-label="Admin Notifications Sidebar"
+                  className={`fixed inset-y-0 z-50 flex w-80 max-w-[85vw] flex-col border-slate-200 bg-white text-slate-900 shadow-2xl ${
+                    isLeft ? "left-0 border-r" : "right-0 border-l"
+                  }`}
                 >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+                  <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3.5">
+                    <span className="text-sm font-bold text-slate-900">
+                      Admin Notifications {alerts.length > 0 ? `(${alerts.length})` : ""}
+                    </span>
+                    <div className="flex items-center gap-3">
+                      {alerts.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setAlerts([])}
+                          className="cursor-pointer text-[11px] font-semibold text-[#9A7B4F] hover:underline"
+                        >
+                          Clear all
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setAlertsOpen(false)}
+                        aria-label="Close Notifications"
+                        className="cursor-pointer rounded-lg p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="border-b border-slate-100 bg-slate-50/60 px-3 py-2.5">
+                    <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      Pending Attention
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                      <Link
+                        href="/admin/enquiries"
+                        onClick={() => setAlertsOpen(false)}
+                        className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <span>Enquiries</span>
+                        <span className="font-bold text-slate-900">{counts.enquiries}</span>
+                      </Link>
+                      <Link
+                        href="/admin/approvals"
+                        onClick={() => setAlertsOpen(false)}
+                        className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <span>Approvals</span>
+                        <span className="font-bold text-slate-900">{counts.approvals}</span>
+                      </Link>
+                      <Link
+                        href="/admin/matching"
+                        onClick={() => setAlertsOpen(false)}
+                        className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <span>Matching</span>
+                        <span className="font-bold text-slate-900">{counts.matching}</span>
+                      </Link>
+                      <Link
+                        href="/admin/verification"
+                        onClick={() => setAlertsOpen(false)}
+                        className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <span>Verification</span>
+                        <span className="font-bold text-slate-900">{counts.verification}</span>
+                      </Link>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 divide-y divide-slate-100 overflow-y-auto p-2">
+                    {alerts.length === 0 ? (
+                      <p className="px-4 py-10 text-center text-xs text-slate-500">
+                        No new live alerts yet. New enquiries, likes, requirements, and submissions will appear here.
+                      </p>
+                    ) : (
+                      alerts.map((a) => (
+                        <Link
+                          key={a.id}
+                          href={a.href}
+                          onClick={() => {
+                            setAlerts((prev) => prev.filter((x) => x.id !== a.id));
+                            setAlertsOpen(false);
+                          }}
+                          className="mb-1.5 block rounded-xl border border-amber-200 bg-amber-50/60 px-3.5 py-3 transition hover:bg-slate-50"
+                        >
+                          <p className="text-xs font-semibold text-slate-900">
+                            {a.title}
+                          </p>
+                          <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                            {a.description}
+                          </p>
+                        </Link>
+                      ))
+                    )}
+                  </div>
+                </aside>
+              </>
+            )}
+          </>
+        );
+      })()}
     </>
   );
 }

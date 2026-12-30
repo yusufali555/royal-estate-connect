@@ -25,7 +25,6 @@ import {
   type BriefingEnquiry,
   type BriefingVisit,
 } from "@/components/admin/AdminWhatsAppBriefing";
-import { AdminAttentionPopup } from "@/components/admin/AdminAttentionPopup";
 
 export default async function AdminPage() {
   const ctx = await getCurrentUserContext();
@@ -291,14 +290,6 @@ export default async function AdminPage() {
 
   const pendingRequirementsCount =
     (buyerReqRes.count ?? 0) + (tenantReqRes.count ?? 0);
-  const recentSubmissions = (pendingSubListRes.data ?? []).map((s) => {
-    const p = Array.isArray(s.properties) ? s.properties[0] : s.properties;
-    return {
-      submission_code: s.submission_code,
-      title: p?.title || "New Property",
-      locality: p?.locality || "",
-    };
-  });
 
   const modules: {
     title: string;
@@ -412,17 +403,6 @@ export default async function AdminPage() {
           <SignOutButton />
         </div>
       </div>
-
-      {/* Live Attention Popup with Details */}
-      <AdminAttentionPopup
-        newEnquiriesCount={pendingEnqRes.count ?? 0}
-        pendingApprovalsCount={pendingPropsRes.count ?? 0}
-        pendingRequirementsCount={pendingRequirementsCount}
-        pendingVerificationCount={pendingVerificationRes.count ?? 0}
-        newUsersCount={newUsers24hRes.count ?? 0}
-        recentEnquiries={briefingEnquiries}
-        recentSubmissions={recentSubmissions}
-      />
 
       {/* Live KPI Cards */}
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
