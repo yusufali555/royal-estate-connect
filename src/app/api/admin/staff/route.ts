@@ -22,7 +22,8 @@ interface CreateStaffBody {
 
 interface UpdateStaffBody {
   userId: string;
-  isActive: boolean;
+  isActive?: boolean;
+  action?: "revoke_admin";
 }
 
 export async function POST(request: Request) {
@@ -186,9 +187,46 @@ export async function PATCH(request: Request) {
   }
 
   const body = (await request.json()) as Partial<UpdateStaffBody>;
-  if (!body.userId || typeof body.isActive !== "boolean") {
+  if (!body.userId) {
+    return NextResponse.json({ error: "userId is required." }, { status: 400 });
+  }
+
+  if (body.action === "revoke_admin") {
+    if (body.userId === ctx.userId) {
+      return NextResponse.json(
+        { error: "You cannot remove Admin access from your currently signed-in account." },
+        { status: 400 }
+      );
+    }
+
+    const [permDel, roleDel] = await Promise.all([
+      adminClient.from("staff_permissions").delete().eq("user_id", body.userId),
+      adminClient
+        .from("user_roles")
+        .delete()
+        .eq("user_id", body.userId)
+        .in("role", ["admin", "staff"]),
+    ]);
+
+    const delErr = permDel.error || roleDel.error;
+    if (delErr) {
+      return NextResponse.json({ error: delErr.message }, { status: 400 });
+    }
+
+    await adminClient.from("audit_logs").insert({
+      actor_id: ctx.userId,
+      action: "admin_access_revoked",
+      entity_type: "profiles",
+      entity_id: body.userId,
+      metadata: { kept_customer_profile: true },
+    });
+
+    return NextResponse.json({ revoked: true });
+  }
+
+  if (typeof body.isActive !== "boolean") {
     return NextResponse.json(
-      { error: "userId and isActive are required." },
+      { error: "isActive is required." },
       { status: 400 }
     );
   }

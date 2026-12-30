@@ -319,6 +319,39 @@ export function AdminDirectoryTabs({
     }
   }
 
+  async function handleRevokeAdmin(userId: string, displayName: string) {
+    if (
+      !window.confirm(
+        `Remove Admin / Staff access from "${displayName}"? Their customer profile (if any) will remain active, and they will no longer be able to open /admin.`
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    setSuccessMsg(null);
+    setTogglingStaffId(userId);
+    try {
+      const res = await fetch("/api/admin/staff", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, action: "revoke_admin" }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error || "Unable to remove admin access.");
+        return;
+      }
+      setSuccessMsg(
+        `Admin / Staff access removed from ${displayName}.`
+      );
+      router.refresh();
+    } catch {
+      setError("Network error while removing admin access.");
+    } finally {
+      setTogglingStaffId(null);
+    }
+  }
+
   const tabs: {
     key: DirectoryTabKey;
     label: string;
@@ -829,28 +862,42 @@ export function AdminDirectoryTabs({
                       </TableCell>
                       <TableCell>
                         {isSuperAdmin && (
-                          <Button
-                            size="sm"
-                            variant={s.is_active ? "danger" : "secondary"}
-                            disabled={isSelf}
-                            isLoading={togglingStaffId === s.user_id}
-                            leftIcon={
-                              s.is_active ? (
-                                <UserX className="h-3.5 w-3.5" />
-                              ) : (
-                                <UserCheck className="h-3.5 w-3.5" />
-                              )
-                            }
-                            onClick={() =>
-                              handleToggleStaff(
-                                s.user_id,
-                                !s.is_active,
-                                s.full_name
-                              )
-                            }
-                          >
-                            {s.is_active ? "Deactivate" : "Activate"}
-                          </Button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                              size="sm"
+                              variant={s.is_active ? "danger" : "secondary"}
+                              disabled={isSelf}
+                              isLoading={togglingStaffId === s.user_id}
+                              leftIcon={
+                                s.is_active ? (
+                                  <UserX className="h-3.5 w-3.5" />
+                                ) : (
+                                  <UserCheck className="h-3.5 w-3.5" />
+                                )
+                              }
+                              onClick={() =>
+                                handleToggleStaff(
+                                  s.user_id,
+                                  !s.is_active,
+                                  s.full_name
+                                )
+                              }
+                            >
+                              {s.is_active ? "Deactivate" : "Activate"}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              disabled={isSelf}
+                              isLoading={togglingStaffId === s.user_id}
+                              leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+                              onClick={() =>
+                                handleRevokeAdmin(s.user_id, s.full_name)
+                              }
+                            >
+                              Remove Admin
+                            </Button>
+                          </div>
                         )}
                       </TableCell>
                     </TableRow>

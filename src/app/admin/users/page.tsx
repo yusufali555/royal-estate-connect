@@ -167,13 +167,14 @@ export default async function AdminUsersPage({
     }
   );
 
-  const staffMembers: StaffDirectoryRow[] = (staffRes.data ?? []).map((sp) => {
+  const staffMap = new Map<string, StaffDirectoryRow>();
+  for (const sp of staffRes.data ?? []) {
     const prof = profileMap.get(sp.user_id);
     const userRoles = rolesByUser.get(sp.user_id) ?? [];
     const primaryRole =
       userRoles.find((r) => r.role === "admin" || r.role === "staff")?.role ??
       "staff";
-    return {
+    staffMap.set(sp.user_id, {
       user_id: sp.user_id,
       full_name: prof?.full_name || "Staff User",
       email: prof?.email || "—",
@@ -181,8 +182,29 @@ export default async function AdminUsersPage({
       primary_role: primaryRole,
       is_active: sp.is_active && (prof?.is_active ?? true),
       created_at: sp.created_at,
-    };
-  });
+    });
+  }
+  for (const r of rolesRes.data ?? []) {
+    if (
+      (r.role === "admin" || r.role === "staff") &&
+      r.status === "approved" &&
+      !staffMap.has(r.user_id)
+    ) {
+      const prof = profileMap.get(r.user_id);
+      if (prof) {
+        staffMap.set(r.user_id, {
+          user_id: r.user_id,
+          full_name: prof.full_name || "Admin User",
+          email: prof.email || "—",
+          staff_role: r.role === "admin" ? "super_admin" : "support_staff",
+          primary_role: r.role,
+          is_active: prof.is_active ?? true,
+          created_at: prof.created_at,
+        });
+      }
+    }
+  }
+  const staffMembers: StaffDirectoryRow[] = Array.from(staffMap.values());
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
