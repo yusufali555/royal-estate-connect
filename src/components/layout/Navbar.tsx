@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { Heart, Menu, X } from "lucide-react";
 import { PUBLIC_NAV_LINKS } from "@/config/brand";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { GetRexAppButton } from "@/components/pwa/GetRexAppButton";
@@ -45,6 +45,13 @@ export function Navbar() {
               {NAV_KEY_BY_HREF[link.href] ? t(NAV_KEY_BY_HREF[link.href]) : link.label}
             </Link>
           ))}
+          <Link
+            href="/dashboard/liked"
+            className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 transition hover:text-rose-600"
+          >
+            <Heart className="h-3.5 w-3.5 text-rose-500" />
+            Liked
+          </Link>
         </nav>
 
         <div className="hidden items-center gap-2.5 lg:flex">
@@ -96,6 +103,14 @@ export function Navbar() {
                 {NAV_KEY_BY_HREF[link.href] ? t(NAV_KEY_BY_HREF[link.href]) : link.label}
               </Link>
             ))}
+            <Link
+              href="/dashboard/liked"
+              onClick={() => setMobileOpen(false)}
+              className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+            >
+              <Heart className="h-4 w-4 text-rose-500" />
+              Liked Properties
+            </Link>
           </nav>
           <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-4">
             <div className="flex justify-center">
