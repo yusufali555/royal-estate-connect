@@ -10,6 +10,7 @@ import {
   type DirectoryTabKey,
   type MemberDirectoryRow,
   type OwnerDirectoryRow,
+  type StaffDirectoryRow,
 } from "@/components/admin/AdminDirectoryTabs";
 import { AlertBanner } from "@/components/ui/States";
 
@@ -26,17 +27,20 @@ export default async function AdminUsersPage({
       </div>
     );
   }
-  if (!ctx.userId) redirect("/login?redirectTo=/admin/users");
+  if (!ctx.userId) redirect("/admin/login");
   if (!ctx.isInternalStaff) redirect("/dashboard");
 
   const { tab } = await searchParams;
   const initialTab: DirectoryTabKey =
-    tab === "brokers" || tab === "owners" || tab === "channel_partners"
+    tab === "brokers" ||
+    tab === "owners" ||
+    tab === "channel_partners" ||
+    tab === "staff"
       ? tab
       : "members";
 
   const supabase = await createClient();
-  const [profilesRes, rolesRes, brokersRes, cpRes, propsRes] = supabase
+  const [profilesRes, rolesRes, brokersRes, cpRes, propsRes, staffRes] = supabase
     ? await Promise.all([
         supabase
           .from("profiles")
@@ -59,8 +63,19 @@ export default async function AdminUsersPage({
           .from("properties")
           .select("created_by")
           .is("deleted_at", null),
+        supabase
+          .from("staff_permissions")
+          .select("user_id, staff_role, is_active, created_at")
+          .order("created_at", { ascending: false }),
       ])
-    : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }];
+    : [
+        { data: [] },
+        { data: [] },
+        { data: [] },
+        { data: [] },
+        { data: [] },
+        { data: [] },
+      ];
 
   const profiles = profilesRes.data ?? [];
   const profileMap = new Map(profiles.map((p) => [p.id, p]));
@@ -152,15 +167,32 @@ export default async function AdminUsersPage({
     }
   );
 
+  const staffMembers: StaffDirectoryRow[] = (staffRes.data ?? []).map((sp) => {
+    const prof = profileMap.get(sp.user_id);
+    const userRoles = rolesByUser.get(sp.user_id) ?? [];
+    const primaryRole =
+      userRoles.find((r) => r.role === "admin" || r.role === "staff")?.role ??
+      "staff";
+    return {
+      user_id: sp.user_id,
+      full_name: prof?.full_name || "Staff User",
+      email: prof?.email || "—",
+      staff_role: sp.staff_role,
+      primary_role: primaryRole,
+      is_active: sp.is_active && (prof?.is_active ?? true),
+      created_at: sp.created_at,
+    };
+  });
+
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
-            Network Directory — Members, Brokers, Owners &amp; Partners
+            Network Directory — Members, Brokers, Owners, Partners &amp; Staff
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Complete private records for all registered members, brokers, property owners, and channel partners.
+            Complete private records for registered members, brokers, owners, channel partners, and dedicated internal staff.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -182,10 +214,12 @@ export default async function AdminUsersPage({
       <AdminDirectoryTabs
         initialTab={initialTab}
         currentUserId={ctx.userId}
+        isSuperAdmin={ctx.isAdmin}
         members={members}
         brokers={brokers}
         owners={owners}
         channelPartners={channelPartners}
+        staffMembers={staffMembers}
       />
     </div>
   );

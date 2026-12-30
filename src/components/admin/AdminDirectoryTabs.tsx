@@ -5,11 +5,16 @@ import { useRouter } from "next/navigation";
 import {
   Building2,
   Handshake,
+  Plus,
   Search,
+  ShieldAlert,
   ShieldCheck,
   Trash2,
+  UserCheck,
+  UserX,
   Users,
 } from "lucide-react";
+import type { StaffRoleType } from "@/types/database";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { AlertBanner, EmptyState } from "@/components/ui/States";
@@ -22,7 +27,32 @@ import {
   TableRow,
 } from "@/components/ui/Table";
 
-export type DirectoryTabKey = "members" | "brokers" | "owners" | "channel_partners";
+export type DirectoryTabKey =
+  | "members"
+  | "brokers"
+  | "owners"
+  | "channel_partners"
+  | "staff";
+
+export interface StaffDirectoryRow {
+  user_id: string;
+  full_name: string;
+  email: string;
+  staff_role: StaffRoleType;
+  primary_role: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+const STAFF_ROLE_LABELS: Record<StaffRoleType, string> = {
+  super_admin: "Super Admin (Full Access)",
+  property_verification_staff: "Property Verification Staff",
+  enquiry_manager: "Enquiry Manager",
+  deal_manager: "Deal Manager",
+  channel_partner_manager: "Channel Partner Manager",
+  finance_manager: "Finance Manager",
+  support_staff: "Support Staff",
+};
 
 export interface MemberDirectoryRow {
   id: string;
@@ -82,23 +112,39 @@ export interface ChannelPartnerDirectoryRow {
 export function AdminDirectoryTabs({
   initialTab = "members",
   currentUserId,
+  isSuperAdmin = false,
   members,
   brokers,
   owners,
   channelPartners,
+  staffMembers = [],
 }: {
   initialTab?: DirectoryTabKey;
   currentUserId: string;
+  isSuperAdmin?: boolean;
   members: MemberDirectoryRow[];
   brokers: BrokerDirectoryRow[];
   owners: OwnerDirectoryRow[];
   channelPartners: ChannelPartnerDirectoryRow[];
+  staffMembers?: StaffDirectoryRow[];
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<DirectoryTabKey>(initialTab);
   const [query, setQuery] = useState("");
   const [removingKey, setRemovingKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // Create Staff / Admin form state
+  const [showCreateStaff, setShowCreateStaff] = useState(false);
+  const [staffName, setStaffName] = useState("");
+  const [staffEmail, setStaffEmail] = useState("");
+  const [staffPassword, setStaffPassword] = useState("");
+  const [staffRole, setStaffRole] = useState<StaffRoleType>(
+    "property_verification_staff"
+  );
+  const [creatingStaff, setCreatingStaff] = useState(false);
+  const [togglingStaffId, setTogglingStaffId] = useState<string | null>(null);
 
   const q = query.trim().toLowerCase();
 
@@ -185,6 +231,94 @@ export function AdminDirectoryTabs({
     [channelPartners, q]
   );
 
+  const filteredStaff = useMemo(
+    () =>
+      staffMembers.filter(
+        (s) =>
+          !q ||
+          s.full_name.toLowerCase().includes(q) ||
+          s.email.toLowerCase().includes(q) ||
+          s.staff_role.toLowerCase().includes(q)
+      ),
+    [staffMembers, q]
+  );
+
+  async function handleCreateStaff(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+    setCreatingStaff(true);
+    try {
+      const res = await fetch("/api/admin/staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: staffName,
+          email: staffEmail,
+          password: staffPassword,
+          staffRole,
+        }),
+      });
+      const data = (await res.json()) as { error?: string; email?: string };
+      if (!res.ok) {
+        setError(data.error || "Unable to create staff account.");
+        return;
+      }
+      setSuccessMsg(
+        `Dedicated internal staff account created for ${data.email}. They can now sign in at /admin/login.`
+      );
+      setStaffName("");
+      setStaffEmail("");
+      setStaffPassword("");
+      setShowCreateStaff(false);
+      router.refresh();
+    } catch {
+      setError("Network error while creating staff account.");
+    } finally {
+      setCreatingStaff(false);
+    }
+  }
+
+  async function handleToggleStaff(
+    userId: string,
+    nextActive: boolean,
+    displayName: string
+  ) {
+    const actionLabel = nextActive ? "Activate" : "Deactivate";
+    if (
+      !window.confirm(
+        `${actionLabel} internal staff access for "${displayName}"?`
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    setSuccessMsg(null);
+    setTogglingStaffId(userId);
+    try {
+      const res = await fetch("/api/admin/staff", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, isActive: nextActive }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error || "Unable to update staff status.");
+        return;
+      }
+      setSuccessMsg(
+        `${displayName}'s Admin Command Centre access has been ${
+          nextActive ? "activated" : "deactivated"
+        }.`
+      );
+      router.refresh();
+    } catch {
+      setError("Network error while updating staff status.");
+    } finally {
+      setTogglingStaffId(null);
+    }
+  }
+
   const tabs: {
     key: DirectoryTabKey;
     label: string;
@@ -200,11 +334,18 @@ export function AdminDirectoryTabs({
       count: channelPartners.length,
       icon: ShieldCheck,
     },
+    {
+      key: "staff",
+      label: "Staff & Admins",
+      count: staffMembers.length,
+      icon: ShieldAlert,
+    },
   ];
 
   return (
     <div className="space-y-5">
       {error && <AlertBanner variant="error">{error}</AlertBanner>}
+      {successMsg && <AlertBanner variant="success">{successMsg}</AlertBanner>}
 
       {/* Tabs & Search */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -534,6 +675,192 @@ export function AdminDirectoryTabs({
             </TableBody>
           </Table>
         ))}
+
+      {/* Staff & Admins Tab */}
+      {activeTab === "staff" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+            <div>
+              <p className="text-sm font-semibold text-slate-900">
+                Dedicated Internal Staff &amp; Admin Accounts
+              </p>
+              <p className="text-xs text-slate-500">
+                Separate from customer accounts — no customer phone required. Sign in exclusively at{" "}
+                <span className="font-mono font-semibold text-slate-700">
+                  /admin/login
+                </span>
+                .
+              </p>
+            </div>
+            {isSuperAdmin && (
+              <Button
+                size="sm"
+                leftIcon={<Plus className="h-3.5 w-3.5" />}
+                onClick={() => setShowCreateStaff((v) => !v)}
+              >
+                {showCreateStaff ? "Close Form" : "Create Staff / Admin Account"}
+              </Button>
+            )}
+          </div>
+
+          {showCreateStaff && isSuperAdmin && (
+            <form
+              onSubmit={handleCreateStaff}
+              className="grid gap-4 rounded-xl border border-amber-200 bg-amber-50/40 p-4 sm:grid-cols-2 lg:grid-cols-4"
+            >
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Staff Full Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={staffName}
+                  onChange={(e) => setStaffName(e.target.value)}
+                  placeholder="e.g. Rahul Patel"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-slate-900"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Dedicated Staff Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={staffEmail}
+                  onChange={(e) => setStaffEmail(e.target.value)}
+                  placeholder="e.g. rahul+staff@gmail.com"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-slate-900"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Password (min 8 chars)
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={staffPassword}
+                  onChange={(e) => setStaffPassword(e.target.value)}
+                  placeholder="Create strong password"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-slate-900"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Staff Role
+                </label>
+                <select
+                  value={staffRole}
+                  onChange={(e) => setStaffRole(e.target.value as StaffRoleType)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-slate-900"
+                >
+                  {(Object.keys(STAFF_ROLE_LABELS) as StaffRoleType[]).map(
+                    (roleKey) => (
+                      <option key={roleKey} value={roleKey}>
+                        {STAFF_ROLE_LABELS[roleKey]}
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
+              <div className="flex items-center justify-end gap-2 sm:col-span-2 lg:col-span-4">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setShowCreateStaff(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" isLoading={creatingStaff}>
+                  Create Internal Account
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {filteredStaff.length === 0 ? (
+            <EmptyState
+              icon={<ShieldAlert className="h-6 w-6" />}
+              title="No internal staff accounts found"
+              description="Create dedicated staff or admin accounts above so your team never shares customer accounts."
+            />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Staff Login Email</TableHead>
+                  <TableHead>Assigned Role</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredStaff.map((s) => {
+                  const isSelf = s.user_id === currentUserId;
+                  return (
+                    <TableRow key={`${s.user_id}:${s.staff_role}`}>
+                      <TableCell className="font-semibold text-slate-900">
+                        {s.full_name}
+                        {isSelf && (
+                          <span className="ml-2 text-[10px] font-medium text-slate-400">
+                            (You)
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-xs">{s.email}</TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={
+                            s.staff_role === "super_admin" ? "navy" : "neutral"
+                          }
+                        >
+                          {STAFF_ROLE_LABELS[s.staff_role] || s.staff_role}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={s.is_active ? "success" : "danger"}>
+                          {s.is_active ? "Active" : "Deactivated"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        {isSuperAdmin && (
+                          <Button
+                            size="sm"
+                            variant={s.is_active ? "danger" : "secondary"}
+                            disabled={isSelf}
+                            isLoading={togglingStaffId === s.user_id}
+                            leftIcon={
+                              s.is_active ? (
+                                <UserX className="h-3.5 w-3.5" />
+                              ) : (
+                                <UserCheck className="h-3.5 w-3.5" />
+                              )
+                            }
+                            onClick={() =>
+                              handleToggleStaff(
+                                s.user_id,
+                                !s.is_active,
+                                s.full_name
+                              )
+                            }
+                          >
+                            {s.is_active ? "Deactivate" : "Activate"}
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </div>
+      )}
     </div>
   );
 }

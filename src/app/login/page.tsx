@@ -34,13 +34,22 @@ function LoginForm() {
     setLoading(true);
     try {
       const supabase = createClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
+      const { data: signInData, error: signInError } =
+        await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
 
       if (signInError) {
         setError(signInError.message);
+        return;
+      }
+
+      if (signInData.user?.user_metadata?.internal_staff === true) {
+        await supabase.auth.signOut();
+        setError(
+          "This is an internal Admin / Staff account. Please sign in at the Admin Command Centre (/admin/login), or use a separate personal email for customer access."
+        );
         return;
       }
 
