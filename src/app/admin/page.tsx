@@ -109,7 +109,6 @@ export default async function AdminPage() {
     tenantReqRes,
     pendingVerificationRes,
     newUsers24hRes,
-    pendingSubListRes,
   ] = supabase
     ? await Promise.all([
         supabase
@@ -173,12 +172,6 @@ export default async function AdminPage() {
           .select("id", { count: "exact", head: true })
           .is("deleted_at", null)
           .gte("created_at", new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString()),
-        supabase
-          .from("property_submissions")
-          .select("submission_code, properties(title, locality)")
-          .in("status", ["submitted", "under_review"])
-          .order("created_at", { ascending: false })
-          .limit(3),
       ])
     : [
         { count: 0 },
@@ -194,7 +187,6 @@ export default async function AdminPage() {
         { count: 0 },
         { count: 0 },
         { count: 0 },
-        { data: [] },
       ];
 
   const visitRows = visitsRes.data ?? [];

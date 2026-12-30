@@ -68,6 +68,7 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [dock, setDock] = useState<DockPosition>({ side: "right", y: DEFAULT_TOP });
   const [dragging, setDragging] = useState(false);
+  const signedInRef = useRef(false);
   const prevUnreadRef = useRef<number | null>(null);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef<{
@@ -119,6 +120,7 @@ export function NotificationBell() {
         unreadCount: number;
         items: NotificationItem[];
       };
+      signedInRef.current = Boolean(data.signedIn);
       setSignedIn(Boolean(data.signedIn));
       const nextUnread = data.unreadCount ?? 0;
       if (
@@ -136,11 +138,12 @@ export function NotificationBell() {
   }, []);
 
   useEffect(() => {
+    if (pathname.startsWith("/admin")) return;
     const initial = setTimeout(() => {
       void loadNotifications();
     }, 0);
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") {
+      if (signedInRef.current && document.visibilityState === "visible") {
         void loadNotifications();
       }
     }, 30000);
@@ -148,7 +151,7 @@ export function NotificationBell() {
       clearTimeout(initial);
       clearInterval(timer);
     };
-  }, [loadNotifications]);
+  }, [loadNotifications, pathname]);
 
   useEffect(() => {
     if (!open) return;

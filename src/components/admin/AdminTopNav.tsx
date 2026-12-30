@@ -258,8 +258,10 @@ export function AdminTopNav() {
       void fetchAlerts();
     }, 0);
     const interval = setInterval(() => {
-      void fetchAlerts();
-    }, 15000);
+      if (document.visibilityState === "visible") {
+        void fetchAlerts();
+      }
+    }, 30000);
 
     let channel: ReturnType<ReturnType<typeof createClient>["channel"]> | null =
       null;
