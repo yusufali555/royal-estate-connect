@@ -14,6 +14,17 @@ interface NotificationItem {
   created_at: string;
 }
 
+interface ButtonPos {
+  x: number;
+  y: number;
+}
+
+const STORAGE_KEY = "rex_notification_btn_pos_v1";
+const BTN_WIDTH = 34;
+const BTN_HEIGHT = 36;
+const EDGE_SNAP_PX = 14;
+const DEFAULT_TOP = 84;
+
 function playNotificationChime() {
   if (typeof window === "undefined") return;
   try {
@@ -44,14 +55,69 @@ function playNotificationChime() {
   }
 }
 
+function clampPos(x: number, y: number): ButtonPos {
+  if (typeof window === "undefined") return { x, y };
+  const maxX = Math.max(0, window.innerWidth - BTN_WIDTH);
+  const maxY = Math.max(8, window.innerHeight - BTN_HEIGHT - 8);
+  return {
+    x: Math.min(Math.max(0, x), maxX),
+    y: Math.min(Math.max(8, y), maxY),
+  };
+}
+
 export function NotificationBell() {
   const router = useRouter();
   const [signedIn, setSignedIn] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<ButtonPos | null>(null);
+  const [dragging, setDragging] = useState(false);
   const prevUnreadRef = useRef<number | null>(null);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const dragStateRef = useRef<{
+    pointerId: number;
+    startPointerX: number;
+    startPointerY: number;
+    startX: number;
+    startY: number;
+    moved: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const defaultPos = () =>
+      clampPos(window.innerWidth - BTN_WIDTH, DEFAULT_TOP);
+
+    const frame = window.requestAnimationFrame(() => {
+      try {
+        const saved = window.localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved) as Partial<ButtonPos>;
+          if (typeof parsed.x === "number" && typeof parsed.y === "number") {
+            setPos(clampPos(parsed.x, parsed.y));
+            return;
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+      setPos(defaultPos());
+    });
+
+    function handleResize() {
+      setPos((prev) =>
+        prev
+          ? clampPos(prev.x, prev.y)
+          : clampPos(window.innerWidth - BTN_WIDTH, DEFAULT_TOP)
+      );
+    }
+    window.addEventListener("resize", handleResize);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, []);
 
   const loadNotifications = useCallback(async () => {
     try {
@@ -131,14 +197,119 @@ export function NotificationBell() {
     router.push(item.link || "/dashboard/notifications");
   }
 
+  const isDockedRight =
+    pos !== null &&
+    typeof window !== "undefined" &&
+    pos.x >= window.innerWidth - BTN_WIDTH - EDGE_SNAP_PX;
+  const isDockedLeft = pos !== null && pos.x <= EDGE_SNAP_PX;
+
+  function handlePointerDown(e: React.PointerEvent<HTMLButtonElement>) {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    const current =
+      pos ??
+      clampPos(
+        typeof window !== "undefined" ? window.innerWidth - BTN_WIDTH : 0,
+        DEFAULT_TOP
+      );
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragStateRef.current = {
+      pointerId: e.pointerId,
+      startPointerX: e.clientX,
+      startPointerY: e.clientY,
+      startX: current.x,
+      startY: current.y,
+      moved: false,
+    };
+    setDragging(true);
+  }
+
+  function handlePointerMove(e: React.PointerEvent<HTMLButtonElement>) {
+    const drag = dragStateRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const dx = e.clientX - drag.startPointerX;
+    const dy = e.clientY - drag.startPointerY;
+    if (!drag.moved && Math.hypot(dx, dy) > 5) {
+      drag.moved = true;
+    }
+    if (drag.moved) {
+      setPos(clampPos(drag.startX + dx, drag.startY + dy));
+    }
+  }
+
+  function handlePointerUp(e: React.PointerEvent<HTMLButtonElement>) {
+    const drag = dragStateRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    dragStateRef.current = null;
+    setDragging(false);
+
+    if (!drag.moved) {
+      setOpen(true);
+      return;
+    }
+
+    const dx = e.clientX - drag.startPointerX;
+    const dy = e.clientY - drag.startPointerY;
+    let finalPos = clampPos(drag.startX + dx, drag.startY + dy);
+
+    if (typeof window !== "undefined") {
+      if (finalPos.x <= EDGE_SNAP_PX) {
+        finalPos = { ...finalPos, x: 0 };
+      } else if (finalPos.x >= window.innerWidth - BTN_WIDTH - EDGE_SNAP_PX) {
+        finalPos = { ...finalPos, x: window.innerWidth - BTN_WIDTH };
+      }
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(finalPos));
+      } catch {
+        // ignore storage errors
+      }
+    }
+    setPos(finalPos);
+  }
+
+  function handlePointerCancel(e: React.PointerEvent<HTMLButtonElement>) {
+    const drag = dragStateRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    dragStateRef.current = null;
+    setDragging(false);
+  }
+
+  const shapeClasses = isDockedRight
+    ? "rounded-l-xl border border-r-0"
+    : isDockedLeft
+      ? "rounded-r-xl border border-l-0"
+      : "rounded-xl border";
+
   return (
     <div ref={wrapperRef}>
       {!open && (
         <button
           type="button"
-          onClick={() => setOpen(true)}
-          aria-label="Open Notifications"
-          className="fixed top-[84px] right-0 z-40 flex h-9 w-8 cursor-pointer items-center justify-center rounded-l-xl border border-r-0 border-[#9A7B4F]/40 bg-[#0F172A] text-white shadow-md transition-all hover:w-9 hover:bg-slate-800"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setOpen(true);
+            }
+          }}
+          aria-label="Open Notifications (drag to move)"
+          title="Drag to move • Click to open notifications"
+          style={
+            pos
+              ? { left: `${pos.x}px`, top: `${pos.y}px` }
+              : { right: 0, top: `${DEFAULT_TOP}px` }
+          }
+          className={`fixed z-40 flex h-9 w-[34px] touch-none select-none items-center justify-center border-[#9A7B4F]/40 bg-[#0F172A] text-white shadow-md hover:bg-slate-800 ${shapeClasses} ${
+            dragging ? "cursor-grabbing scale-105 opacity-95" : "cursor-grab transition-colors"
+          }`}
         >
           <Bell className="h-4 w-4 text-[#E5C99B]" />
           {unreadCount > 0 && (
