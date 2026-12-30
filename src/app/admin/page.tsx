@@ -25,6 +25,7 @@ import {
   type BriefingEnquiry,
   type BriefingVisit,
 } from "@/components/admin/AdminWhatsAppBriefing";
+import { AdminAttentionPopup } from "@/components/admin/AdminAttentionPopup";
 
 export default async function AdminPage() {
   const ctx = await getCurrentUserContext();
@@ -99,6 +100,11 @@ export default async function AdminPage() {
     visitsRes,
     openEnqListRes,
     teamProfilesRes,
+    buyerReqRes,
+    tenantReqRes,
+    pendingVerificationRes,
+    newUsers24hRes,
+    pendingSubListRes,
   ] = supabase
     ? await Promise.all([
         supabase
@@ -145,6 +151,29 @@ export default async function AdminPage() {
           .in("role", ["admin", "staff"])
           .eq("status", "approved")
           .limit(12),
+        supabase
+          .from("buyer_requirements")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "submitted"),
+        supabase
+          .from("tenant_requirements")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "submitted"),
+        supabase
+          .from("user_roles")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "pending"),
+        supabase
+          .from("profiles")
+          .select("id", { count: "exact", head: true })
+          .is("deleted_at", null)
+          .gte("created_at", new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString()),
+        supabase
+          .from("property_submissions")
+          .select("submission_code, properties(title, locality)")
+          .in("status", ["submitted", "under_review"])
+          .order("created_at", { ascending: false })
+          .limit(3),
       ])
     : [
         { count: 0 },
@@ -155,6 +184,11 @@ export default async function AdminPage() {
         { data: [] },
         { data: [] },
         { data: [] },
+        { data: [] },
+        { count: 0 },
+        { count: 0 },
+        { count: 0 },
+        { count: 0 },
         { data: [] },
       ];
 
@@ -249,6 +283,17 @@ export default async function AdminPage() {
     0
   );
 
+  const pendingRequirementsCount =
+    (buyerReqRes.count ?? 0) + (tenantReqRes.count ?? 0);
+  const recentSubmissions = (pendingSubListRes.data ?? []).map((s) => {
+    const p = Array.isArray(s.properties) ? s.properties[0] : s.properties;
+    return {
+      submission_code: s.submission_code,
+      title: p?.title || "New Property",
+      locality: p?.locality || "",
+    };
+  });
+
   const modules: {
     title: string;
     desc: string;
@@ -278,6 +323,8 @@ export default async function AdminPage() {
       desc: "Score and match buyer/tenant requirements against published inventory.",
       href: "/admin/matching",
       icon: Sparkles,
+      badgeCount: pendingRequirementsCount,
+      badgeLabel: "new",
     },
     {
       title: "Deals & Brokerage",
@@ -292,6 +339,8 @@ export default async function AdminPage() {
       desc: "All registered members, contact details, roles, and account statuses.",
       href: "/admin/users?tab=members",
       icon: Users,
+      badgeCount: newUsers24hRes.count ?? 0,
+      badgeLabel: "new",
     },
     {
       title: "Brokers Directory",
@@ -316,6 +365,8 @@ export default async function AdminPage() {
       desc: "Approve, reject, or suspend Brokers, Channel Partners, and Builders.",
       href: "/admin/verification",
       icon: ShieldCheck,
+      badgeCount: pendingVerificationRes.count ?? 0,
+      badgeLabel: "pending",
     },
     {
       title: "Audit Logs",
@@ -361,6 +412,17 @@ export default async function AdminPage() {
           <SignOutButton />
         </div>
       </div>
+
+      {/* Live Attention Popup with Details */}
+      <AdminAttentionPopup
+        newEnquiriesCount={pendingEnqRes.count ?? 0}
+        pendingApprovalsCount={pendingPropsRes.count ?? 0}
+        pendingRequirementsCount={pendingRequirementsCount}
+        pendingVerificationCount={pendingVerificationRes.count ?? 0}
+        newUsersCount={newUsers24hRes.count ?? 0}
+        recentEnquiries={briefingEnquiries}
+        recentSubmissions={recentSubmissions}
+      />
 
       {/* Live KPI Cards */}
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
