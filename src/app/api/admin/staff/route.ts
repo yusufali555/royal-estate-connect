@@ -105,6 +105,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: profileErr.message }, { status: 400 });
   }
 
+  // Remove the default "buyer" role inserted by the on_auth_user_created trigger
+  // so internal staff/admin accounts never carry customer roles.
+  await adminClient
+    .from("user_roles")
+    .delete()
+    .eq("user_id", newUserId)
+    .neq("role", primaryRole);
+
   const { error: roleErr } = await adminClient.from("user_roles").insert({
     user_id: newUserId,
     role: primaryRole,
