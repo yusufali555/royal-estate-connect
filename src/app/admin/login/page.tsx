@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Lock, ShieldCheck } from "lucide-react";
 import { brandConfig } from "@/config/brand";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -13,7 +12,6 @@ import { Input } from "@/components/ui/FormFields";
 import { AlertBanner } from "@/components/ui/States";
 
 export default function AdminLoginPage() {
-  const router = useRouter();
   const configured = isSupabaseConfigured();
 
   const [email, setEmail] = useState("");
@@ -53,8 +51,7 @@ export default function AdminLoginPage() {
         return;
       }
 
-      router.push("/admin");
-      router.refresh();
+      window.location.assign("/admin");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to sign in.");
     } finally {

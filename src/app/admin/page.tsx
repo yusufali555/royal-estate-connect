@@ -56,12 +56,18 @@ export default async function AdminPage() {
               Your account does not have internal staff or administrator permissions.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex items-center justify-between">
+          <CardContent className="flex flex-wrap items-center justify-between gap-2">
             <Link
               href="/dashboard"
               className="text-sm font-semibold text-slate-900 hover:underline"
             >
               Return to Member Dashboard
+            </Link>
+            <Link
+              href="/admin/login"
+              className="text-sm font-semibold text-[#9A7B4F] hover:underline"
+            >
+              Sign in as Admin &rarr;
             </Link>
             <SignOutButton />
           </CardContent>
