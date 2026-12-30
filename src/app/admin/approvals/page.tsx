@@ -17,7 +17,7 @@ export default async function AdminApprovalsPage() {
     );
   }
 
-  if (!ctx.userId) redirect("/login?redirectTo=/admin/approvals");
+  if (!ctx.userId) redirect("/admin/login");
   if (!ctx.isInternalStaff) redirect("/dashboard");
 
   const supabase = await createClient();

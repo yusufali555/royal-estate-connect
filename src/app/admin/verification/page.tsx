@@ -18,7 +18,7 @@ export default async function AdminVerificationPage() {
       </div>
     );
   }
-  if (!ctx.userId) redirect("/login?redirectTo=/admin/verification");
+  if (!ctx.userId) redirect("/admin/login");
   if (!ctx.isAdmin) redirect("/admin");
 
   const supabase = await createClient();

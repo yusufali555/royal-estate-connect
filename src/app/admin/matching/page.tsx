@@ -27,7 +27,7 @@ export default async function AdminMatchingPage() {
       </div>
     );
   }
-  if (!ctx.userId) redirect("/login?redirectTo=/admin/matching");
+  if (!ctx.userId) redirect("/admin/login");
   if (!ctx.isInternalStaff) redirect("/dashboard");
 
   const supabase = await createClient();

@@ -19,7 +19,7 @@ export default async function AdminEnquiriesPage() {
       </div>
     );
   }
-  if (!ctx.userId) redirect("/login?redirectTo=/admin/enquiries");
+  if (!ctx.userId) redirect("/admin/login");
   if (!hasStaffModuleAccess(ctx, ["enquiry_manager", "support_staff"])) {
     redirect("/admin");
   }

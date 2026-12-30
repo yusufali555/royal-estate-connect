@@ -25,7 +25,7 @@ export default async function AdminIntelligencePage() {
       </div>
     );
   }
-  if (!ctx.userId) redirect("/login?redirectTo=/admin/intelligence");
+  if (!ctx.userId) redirect("/admin/login");
   if (!ctx.isInternalStaff) redirect("/admin");
 
   const supabase = await createClient();

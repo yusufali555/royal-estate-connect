@@ -15,7 +15,7 @@ export default async function AdminDealsPage() {
       </div>
     );
   }
-  if (!ctx.userId) redirect("/login?redirectTo=/admin/deals");
+  if (!ctx.userId) redirect("/admin/login");
   if (!ctx.isInternalStaff) redirect("/dashboard");
 
   const supabase = await createClient();

@@ -4,8 +4,9 @@ import { getSupabasePublicEnv, isSupabaseConfigured } from "@/lib/supabase/confi
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  const isProtectedRoute =
-    pathname.startsWith("/dashboard") || pathname.startsWith("/admin");
+  const isAdminRoute =
+    pathname.startsWith("/admin") && pathname !== "/admin/login";
+  const isProtectedRoute = pathname.startsWith("/dashboard") || isAdminRoute;
 
   let response = NextResponse.next({ request });
 
@@ -37,6 +38,9 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user) {
+    if (isAdminRoute) {
+      return NextResponse.redirect(new URL("/admin/login", request.url));
+    }
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("redirectTo", pathname);
     return NextResponse.redirect(loginUrl);

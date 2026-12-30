@@ -22,7 +22,7 @@ export default async function AdminAuditLogsPage() {
       </div>
     );
   }
-  if (!ctx.userId) redirect("/login?redirectTo=/admin/audit-logs");
+  if (!ctx.userId) redirect("/admin/login");
   if (!ctx.isInternalStaff) redirect("/dashboard");
 
   const supabase = await createClient();
