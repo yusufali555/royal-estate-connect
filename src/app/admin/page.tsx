@@ -403,12 +403,6 @@ export default async function AdminPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <Link
-            href="/dashboard"
-            className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            Member View
-          </Link>
           <SignOutButton />
         </div>
       </div>
