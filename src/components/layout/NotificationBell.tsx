@@ -14,15 +14,13 @@ interface NotificationItem {
   created_at: string;
 }
 
-interface ButtonPos {
-  x: number;
+interface DockPosition {
+  side: "left" | "right";
   y: number;
 }
 
-const STORAGE_KEY = "rex_notification_btn_pos_v1";
-const BTN_WIDTH = 34;
+const STORAGE_KEY = "rex_notification_btn_dock_v2";
 const BTN_HEIGHT = 36;
-const EDGE_SNAP_PX = 14;
 const DEFAULT_TOP = 84;
 
 function playNotificationChime() {
@@ -55,14 +53,10 @@ function playNotificationChime() {
   }
 }
 
-function clampPos(x: number, y: number): ButtonPos {
-  if (typeof window === "undefined") return { x, y };
-  const maxX = Math.max(0, window.innerWidth - BTN_WIDTH);
+function clampY(y: number): number {
+  if (typeof window === "undefined") return y;
   const maxY = Math.max(8, window.innerHeight - BTN_HEIGHT - 8);
-  return {
-    x: Math.min(Math.max(0, x), maxX),
-    y: Math.min(Math.max(8, y), maxY),
-  };
+  return Math.min(Math.max(8, y), maxY);
 }
 
 export function NotificationBell() {
@@ -71,7 +65,7 @@ export function NotificationBell() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<ButtonPos | null>(null);
+  const [dock, setDock] = useState<DockPosition>({ side: "right", y: DEFAULT_TOP });
   const [dragging, setDragging] = useState(false);
   const prevUnreadRef = useRef<number | null>(null);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -79,38 +73,34 @@ export function NotificationBell() {
     pointerId: number;
     startPointerX: number;
     startPointerY: number;
-    startX: number;
     startY: number;
     moved: boolean;
   } | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const defaultPos = () =>
-      clampPos(window.innerWidth - BTN_WIDTH, DEFAULT_TOP);
 
     const frame = window.requestAnimationFrame(() => {
       try {
         const saved = window.localStorage.getItem(STORAGE_KEY);
         if (saved) {
-          const parsed = JSON.parse(saved) as Partial<ButtonPos>;
-          if (typeof parsed.x === "number" && typeof parsed.y === "number") {
-            setPos(clampPos(parsed.x, parsed.y));
+          const parsed = JSON.parse(saved) as Partial<DockPosition>;
+          if (
+            (parsed.side === "left" || parsed.side === "right") &&
+            typeof parsed.y === "number"
+          ) {
+            setDock({ side: parsed.side, y: clampY(parsed.y) });
             return;
           }
         }
       } catch {
         // ignore storage errors
       }
-      setPos(defaultPos());
+      setDock({ side: "right", y: clampY(DEFAULT_TOP) });
     });
 
     function handleResize() {
-      setPos((prev) =>
-        prev
-          ? clampPos(prev.x, prev.y)
-          : clampPos(window.innerWidth - BTN_WIDTH, DEFAULT_TOP)
-      );
+      setDock((prev) => ({ ...prev, y: clampY(prev.y) }));
     }
     window.addEventListener("resize", handleResize);
     return () => {
@@ -197,27 +187,25 @@ export function NotificationBell() {
     router.push(item.link || "/dashboard/notifications");
   }
 
-  const isDockedRight =
-    pos !== null &&
-    typeof window !== "undefined" &&
-    pos.x >= window.innerWidth - BTN_WIDTH - EDGE_SNAP_PX;
-  const isDockedLeft = pos !== null && pos.x <= EDGE_SNAP_PX;
+  function getNextDock(clientX: number, dy: number, startY: number): DockPosition {
+    const nextSide: "left" | "right" =
+      typeof window !== "undefined" && clientX < window.innerWidth / 2
+        ? "left"
+        : "right";
+    return {
+      side: nextSide,
+      y: clampY(startY + dy),
+    };
+  }
 
   function handlePointerDown(e: React.PointerEvent<HTMLButtonElement>) {
     if (e.button !== 0 && e.pointerType === "mouse") return;
-    const current =
-      pos ??
-      clampPos(
-        typeof window !== "undefined" ? window.innerWidth - BTN_WIDTH : 0,
-        DEFAULT_TOP
-      );
     e.currentTarget.setPointerCapture(e.pointerId);
     dragStateRef.current = {
       pointerId: e.pointerId,
       startPointerX: e.clientX,
       startPointerY: e.clientY,
-      startX: current.x,
-      startY: current.y,
+      startY: dock.y,
       moved: false,
     };
     setDragging(true);
@@ -232,7 +220,7 @@ export function NotificationBell() {
       drag.moved = true;
     }
     if (drag.moved) {
-      setPos(clampPos(drag.startX + dx, drag.startY + dy));
+      setDock(getNextDock(e.clientX, dy, drag.startY));
     }
   }
 
@@ -250,23 +238,16 @@ export function NotificationBell() {
       return;
     }
 
-    const dx = e.clientX - drag.startPointerX;
     const dy = e.clientY - drag.startPointerY;
-    let finalPos = clampPos(drag.startX + dx, drag.startY + dy);
-
+    const finalDock = getNextDock(e.clientX, dy, drag.startY);
+    setDock(finalDock);
     if (typeof window !== "undefined") {
-      if (finalPos.x <= EDGE_SNAP_PX) {
-        finalPos = { ...finalPos, x: 0 };
-      } else if (finalPos.x >= window.innerWidth - BTN_WIDTH - EDGE_SNAP_PX) {
-        finalPos = { ...finalPos, x: window.innerWidth - BTN_WIDTH };
-      }
       try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(finalPos));
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(finalDock));
       } catch {
         // ignore storage errors
       }
     }
-    setPos(finalPos);
   }
 
   function handlePointerCancel(e: React.PointerEvent<HTMLButtonElement>) {
@@ -279,11 +260,10 @@ export function NotificationBell() {
     setDragging(false);
   }
 
-  const shapeClasses = isDockedRight
-    ? "rounded-l-xl border border-r-0"
-    : isDockedLeft
-      ? "rounded-r-xl border border-l-0"
-      : "rounded-xl border";
+  const isLeft = dock.side === "left";
+  const shapeClasses = isLeft
+    ? "rounded-r-xl border border-l-0"
+    : "rounded-l-xl border border-r-0";
 
   return (
     <div ref={wrapperRef}>
@@ -300,12 +280,12 @@ export function NotificationBell() {
               setOpen(true);
             }
           }}
-          aria-label="Open Notifications (drag to move)"
-          title="Drag to move • Click to open notifications"
+          aria-label="Open Notifications (drag up/down or to left/right edge)"
+          title="Drag up/down or across to left/right edge • Click to open notifications"
           style={
-            pos
-              ? { left: `${pos.x}px`, top: `${pos.y}px` }
-              : { right: 0, top: `${DEFAULT_TOP}px` }
+            isLeft
+              ? { left: 0, top: `${dock.y}px` }
+              : { right: 0, top: `${dock.y}px` }
           }
           className={`fixed z-40 flex h-9 w-[34px] touch-none select-none items-center justify-center border-[#9A7B4F]/40 bg-[#0F172A] text-white shadow-md hover:bg-slate-800 ${shapeClasses} ${
             dragging ? "cursor-grabbing scale-105 opacity-95" : "cursor-grab transition-colors"
@@ -313,7 +293,11 @@ export function NotificationBell() {
         >
           <Bell className="h-4 w-4 text-[#E5C99B]" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 left-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white shadow-sm">
+            <span
+              className={`absolute -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white shadow-sm ${
+                isLeft ? "right-0.5" : "left-0.5"
+              }`}
+            >
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}
@@ -330,7 +314,9 @@ export function NotificationBell() {
           <aside
             role="dialog"
             aria-label="Notifications Sidebar"
-            className="fixed inset-y-0 right-0 z-50 flex w-80 max-w-[85vw] flex-col border-l border-slate-200 bg-white shadow-2xl"
+            className={`fixed inset-y-0 z-50 flex w-80 max-w-[85vw] flex-col border-slate-200 bg-white shadow-2xl ${
+              isLeft ? "left-0 border-r" : "right-0 border-l"
+            }`}
           >
             <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3.5">
               <span className="text-sm font-bold text-slate-900">
