@@ -62,6 +62,7 @@ async function PropertyDetailContent({
   ]);
 
   let isLiked = false;
+  let isOwner = false;
   let signedInUser: {
     name: string;
     phone: string;
@@ -69,7 +70,7 @@ async function PropertyDetailContent({
   } | null = null;
 
   if (authRes.data.user) {
-    const [savedRes, profileRes] = await Promise.all([
+    const [savedRes, profileRes, ownerRes] = await Promise.all([
       supabase
         .from("saved_properties")
         .select("id")
@@ -81,8 +82,15 @@ async function PropertyDetailContent({
         .select("full_name, phone, email")
         .eq("id", authRes.data.user.id)
         .maybeSingle(),
+      supabase
+        .from("properties")
+        .select("id")
+        .eq("id", property.id)
+        .eq("created_by", authRes.data.user.id)
+        .maybeSingle(),
     ]);
     isLiked = Boolean(savedRes.data);
+    isOwner = Boolean(ownerRes.data);
     signedInUser = {
       name:
         profileRes.data?.full_name ||
@@ -119,11 +127,13 @@ async function PropertyDetailContent({
             locality={`${property.locality}, ${property.city}`}
             priceText={`${formatPrice(property.asking_price)}${property.intent === "rent" ? " / month" : ""}`}
           />
-          <LikePropertyButton
-            propertyId={property.id}
-            initialLiked={isLiked}
-            size="md"
-          />
+          {!isOwner && (
+            <LikePropertyButton
+              propertyId={property.id}
+              initialLiked={isLiked}
+              size="md"
+            />
+          )}
           <Link href="/buy" className="text-xs font-semibold text-slate-600 hover:underline">
             &larr; Back to Listings
           </Link>
@@ -159,13 +169,15 @@ async function PropertyDetailContent({
                 </div>
               </div>
 
-              <div className="pt-1">
-                <InstantEnquiryButton
-                  propertyId={property.id}
-                  publicListingId={property.public_listing_id}
-                  signedInUser={signedInUser}
-                />
-              </div>
+              {!isOwner && (
+                <div className="pt-1">
+                  <InstantEnquiryButton
+                    propertyId={property.id}
+                    publicListingId={property.public_listing_id}
+                    signedInUser={signedInUser}
+                  />
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3 border-y border-slate-100 py-4 text-sm sm:grid-cols-4">
                 {property.bedrooms !== null && (
@@ -256,15 +268,35 @@ async function PropertyDetailContent({
           </Card>
         </div>
 
-        {/* Enquiry Form */}
+        {/* Enquiry Form (hidden for the user who listed this property) */}
         <div id="enquiry-desk" className="lg:col-span-4">
           <div className="sticky top-24">
-            <PropertyEnquiryForm
-              propertyId={property.id}
-              publicListingId={property.public_listing_id}
-              propertyTitle={property.title}
-              signedInUser={signedInUser}
-            />
+            {isOwner ? (
+              <Card>
+                <CardContent className="space-y-3 pt-6">
+                  <Badge variant="bronze">Your Listing</Badge>
+                  <h2 className="text-base font-bold text-slate-900">
+                    This is your published property
+                  </h2>
+                  <p className="text-xs leading-relaxed text-slate-600">
+                    Buyers and tenants can send enquiries on this page. Manage or update your listing from your dashboard.
+                  </p>
+                  <Link
+                    href="/dashboard/properties"
+                    className="inline-flex w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800"
+                  >
+                    Manage My Properties &rarr;
+                  </Link>
+                </CardContent>
+              </Card>
+            ) : (
+              <PropertyEnquiryForm
+                propertyId={property.id}
+                publicListingId={property.public_listing_id}
+                propertyTitle={property.title}
+                signedInUser={signedInUser}
+              />
+            )}
           </div>
         </div>
       </div>
