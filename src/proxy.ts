@@ -5,7 +5,9 @@ import { getSupabasePublicEnv, isSupabaseConfigured } from "@/lib/supabase/confi
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isAdminRoute =
-    pathname.startsWith("/admin") && pathname !== "/admin/login";
+    pathname.startsWith("/admin") &&
+    pathname !== "/admin/login" &&
+    pathname !== "/admin/manifest.webmanifest";
   const isProtectedRoute = pathname.startsWith("/dashboard") || isAdminRoute;
 
   let response = NextResponse.next({ request });

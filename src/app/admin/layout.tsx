@@ -1,6 +1,18 @@
+import type { Metadata } from "next";
 import React from "react";
 import { getCurrentUserContext } from "@/lib/auth/session";
 import { AdminTopNav } from "@/components/admin/AdminTopNav";
+
+export const metadata: Metadata = {
+  title: "REX Admin — Command Centre",
+  description: "Dedicated back-office Admin Command Centre for Royal Estate Connect.",
+  manifest: "/admin/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "REX Admin",
+  },
+};
 
 export default async function AdminLayout({
   children,

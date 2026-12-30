@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/FormFields";
 import { AlertBanner } from "@/components/ui/States";
+import { InstallAdminAppButton } from "@/components/admin/InstallAdminAppButton";
 
 export default function AdminLoginPage() {
   const configured = isSupabaseConfigured();
@@ -103,6 +104,8 @@ export default function AdminLoginPage() {
               Sign In to Admin Centre
             </Button>
           </form>
+
+          <InstallAdminAppButton />
 
           <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
             <Link href="/" className="font-medium text-slate-700 hover:underline">
