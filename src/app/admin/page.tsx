@@ -41,7 +41,7 @@ export default async function AdminPage() {
     );
   }
 
-  if (!ctx.userId) redirect("/login?redirectTo=/admin");
+  if (!ctx.userId) redirect("/admin/login");
 
   if (!ctx.isInternalStaff) {
     return (

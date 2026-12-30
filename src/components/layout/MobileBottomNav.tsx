@@ -19,6 +19,10 @@ export function MobileBottomNav() {
   const pathname = usePathname();
   const { t } = useLanguage();
 
+  if (pathname.startsWith("/admin")) {
+    return null;
+  }
+
   return (
     <nav
       aria-label="Mobile quick navigation"

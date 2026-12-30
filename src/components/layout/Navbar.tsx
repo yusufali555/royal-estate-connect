@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { PUBLIC_NAV_LINKS } from "@/config/brand";
 import { BrandLogo } from "@/components/brand/BrandLogo";
@@ -19,8 +20,13 @@ const NAV_KEY_BY_HREF: Record<string, TranslationKey> = {
 };
 
 export function Navbar() {
+  const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { t } = useLanguage();
+
+  if (pathname.startsWith("/admin")) {
+    return null;
+  }
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">

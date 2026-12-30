@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Bot,
   CalendarClock,
@@ -69,6 +70,7 @@ interface BrowserSpeechRecognition extends EventTarget {
 }
 
 export function RexAiConcierge() {
+  const pathname = usePathname();
   const { lang } = useLanguage();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -604,6 +606,10 @@ export function RexAiConcierge() {
         : lang === "hinglish"
           ? ["Juhapura mein 3BHK 65 lakh", "Sarkhej mein dukaan rent pe", "Property bechni hai"]
           : ["3BHK in Juhapura 65 lakh", "Shop on rent in Sarkhej", "List my property"];
+
+  if (pathname.startsWith("/admin")) {
+    return null;
+  }
 
   return (
     <>
