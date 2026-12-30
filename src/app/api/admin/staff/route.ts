@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserContext } from "@/lib/auth/session";
-import { tryCreateAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { StaffRoleType } from "@/types/database";
 
 const VALID_STAFF_ROLES: StaffRoleType[] = [
@@ -34,12 +34,16 @@ export async function POST(request: Request) {
     );
   }
 
-  const adminClient = tryCreateAdminClient();
-  if (!adminClient) {
+  let adminClient;
+  try {
+    adminClient = createAdminClient();
+  } catch (err) {
     return NextResponse.json(
       {
         error:
-          "Server-side SUPABASE_SERVICE_ROLE_KEY is not configured. Add it in environment variables to create staff accounts.",
+          err instanceof Error
+            ? err.message
+            : "Server-side SUPABASE_SERVICE_ROLE_KEY is not configured. Add it in environment variables to create staff accounts.",
       },
       { status: 503 }
     );
@@ -166,10 +170,17 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const adminClient = tryCreateAdminClient();
-  if (!adminClient) {
+  let adminClient;
+  try {
+    adminClient = createAdminClient();
+  } catch (err) {
     return NextResponse.json(
-      { error: "Server-side SUPABASE_SERVICE_ROLE_KEY is not configured." },
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Server-side SUPABASE_SERVICE_ROLE_KEY is not configured.",
+      },
       { status: 503 }
     );
   }
