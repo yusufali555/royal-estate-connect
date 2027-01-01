@@ -9,6 +9,7 @@ import { PUBLIC_PROPERTY_SELECT } from "@/lib/privacy/sanitize";
 import type { PublicProperty } from "@/types/database";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent } from "@/components/ui/Card";
+import { ApproximateLocationMap } from "@/components/maps/ApproximateLocationMap";
 import { LikePropertyButton } from "@/components/marketplace/LikePropertyButton";
 import { InstantEnquiryButton } from "@/components/marketplace/InstantEnquiryButton";
 import { PropertyEnquiryForm } from "@/components/marketplace/PropertyEnquiryForm";
@@ -285,6 +286,21 @@ async function PropertyDetailContent({
             </CardContent>
           </Card>
 
+        }
+        mapSection={
+          <Card>
+            <CardContent className="space-y-3 pt-6">
+              <h2 className="text-base font-semibold text-slate-900">
+                Approximate Locality Map
+              </h2>
+              <ApproximateLocationMap
+                lat={property.approx_lat}
+                lng={property.approx_lng}
+                locality={property.locality}
+                city={property.city}
+              />
+            </CardContent>
+          </Card>
         }
         enquirySection={
           isOwner ? (
