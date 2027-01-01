@@ -12,6 +12,8 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
+import { brandConfig } from "@/config/brand";
+import { AdminContactSettings } from "@/components/admin/AdminContactSettings";
 import { getCurrentUserContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { formatPrice } from "@/lib/format/currency";
@@ -109,6 +111,7 @@ export default async function AdminPage() {
     tenantReqRes,
     pendingVerificationRes,
     newUsers24hRes,
+    contactSettingsRes,
   ] = supabase
     ? await Promise.all([
         supabase
@@ -172,6 +175,11 @@ export default async function AdminPage() {
           .select("id", { count: "exact", head: true })
           .is("deleted_at", null)
           .gte("created_at", new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString()),
+        supabase
+          .from("platform_settings")
+          .select("value")
+          .eq("key", "contact_details")
+          .maybeSingle(),
       ])
     : [
         { count: 0 },
@@ -187,6 +195,7 @@ export default async function AdminPage() {
         { count: 0 },
         { count: 0 },
         { count: 0 },
+        { data: null },
       ];
 
   const visitRows = visitsRes.data ?? [];
@@ -472,6 +481,22 @@ export default async function AdminPage() {
           </Link>
         ))}
       </div>
+
+      {/* Editable Support Contact Details */}
+      {(() => {
+        const contactVal =
+          (contactSettingsRes.data?.value as {
+            email?: string;
+            phone?: string;
+          } | null) ?? null;
+        return (
+          <AdminContactSettings
+            initialEmail={contactVal?.email || brandConfig.supportEmail}
+            initialPhone={contactVal?.phone || brandConfig.supportPhone}
+            canEdit={ctx.isAdmin}
+          />
+        );
+      })()}
     </div>
   );
 }

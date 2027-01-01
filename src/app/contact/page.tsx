@@ -1,9 +1,27 @@
 import React from "react";
 import { Mail, Phone, ShieldCheck } from "lucide-react";
 import { brandConfig } from "@/config/brand";
+import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 
-export default function ContactPage() {
+export const revalidate = 60;
+
+export default async function ContactPage() {
+  let supportEmail: string = brandConfig.supportEmail;
+  let supportPhone: string = brandConfig.supportPhone;
+
+  const supabase = await createClient();
+  if (supabase) {
+    const { data } = await supabase
+      .from("platform_settings")
+      .select("value")
+      .eq("key", "contact_details")
+      .maybeSingle();
+    const val = (data?.value as { email?: string; phone?: string } | null) ?? null;
+    if (val?.email) supportEmail = val.email;
+    if (val?.phone) supportPhone = val.phone;
+  }
+
   return (
     <div className="mx-auto max-w-4xl space-y-8 px-4 py-12 sm:px-6 lg:px-8">
       <div>
@@ -23,10 +41,10 @@ export default function ContactPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm text-slate-600">
-            <p>Email: {brandConfig.supportEmail}</p>
+            <p>Email: {supportEmail}</p>
             <p className="flex items-center gap-1.5">
               <Phone className="h-3.5 w-3.5 text-slate-400" />
-              {brandConfig.supportPhone}
+              {supportPhone}
             </p>
           </CardContent>
         </Card>
