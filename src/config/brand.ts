@@ -8,8 +8,10 @@ export const brandConfig = {
     "Connecting Property. Creating Opportunities.",
   primaryRegion: "Ahmedabad, Gujarat",
   launchCorridors: ["Juhapura", "Sarkhej"],
-  supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@example.com",
-  supportPhone: process.env.NEXT_PUBLIC_SUPPORT_PHONE || "+91 00000 00000",
+  supportEmail:
+    process.env.NEXT_PUBLIC_SUPPORT_EMAIL ||
+    "supportroyalestateconnect@gmail.com",
+  supportPhone: process.env.NEXT_PUBLIC_SUPPORT_PHONE || "+918200005133",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
 } as const;
 
