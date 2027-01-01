@@ -40,7 +40,13 @@ export default async function AdminUsersPage({
       : "members";
 
   const supabase = await createClient();
-  const [profilesRes, rolesRes, brokersRes, cpRes, propsRes, staffRes] = supabase
+  const now = new Date();
+  const sevenDaysAgoIso = new Date(
+    now.getTime() - 7 * 24 * 60 * 60 * 1000
+  ).toISOString();
+  const todayStartIso = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+
+  const [profilesRes, rolesRes, brokersRes, cpRes, propsRes, staffRes, auditRes] = supabase
     ? await Promise.all([
         supabase
           .from("profiles")
@@ -67,6 +73,11 @@ export default async function AdminUsersPage({
           .from("staff_permissions")
           .select("user_id, staff_role, is_active, created_at")
           .order("created_at", { ascending: false }),
+        supabase
+          .from("audit_logs")
+          .select("actor_id, created_at")
+          .gte("created_at", sevenDaysAgoIso)
+          .limit(1000),
       ])
     : [
         { data: [] },
@@ -75,7 +86,24 @@ export default async function AdminUsersPage({
         { data: [] },
         { data: [] },
         { data: [] },
+        { data: [] },
       ];
+
+  const todayCountByActor = new Map<string, number>();
+  const weekCountByActor = new Map<string, number>();
+  for (const log of auditRes.data ?? []) {
+    if (!log.actor_id) continue;
+    weekCountByActor.set(
+      log.actor_id,
+      (weekCountByActor.get(log.actor_id) ?? 0) + 1
+    );
+    if (log.created_at >= todayStartIso) {
+      todayCountByActor.set(
+        log.actor_id,
+        (todayCountByActor.get(log.actor_id) ?? 0) + 1
+      );
+    }
+  }
 
   const profiles = profilesRes.data ?? [];
   const profileMap = new Map(profiles.map((p) => [p.id, p]));
@@ -181,6 +209,8 @@ export default async function AdminUsersPage({
       staff_role: sp.staff_role,
       primary_role: primaryRole,
       is_active: sp.is_active && (prof?.is_active ?? true),
+      today_actions: todayCountByActor.get(sp.user_id) ?? 0,
+      week_actions: weekCountByActor.get(sp.user_id) ?? 0,
       created_at: sp.created_at,
     });
   }
@@ -199,6 +229,8 @@ export default async function AdminUsersPage({
           staff_role: r.role === "admin" ? "super_admin" : "support_staff",
           primary_role: r.role,
           is_active: prof.is_active ?? true,
+          today_actions: todayCountByActor.get(r.user_id) ?? 0,
+          week_actions: weekCountByActor.get(r.user_id) ?? 0,
           created_at: prof.created_at,
         });
       }

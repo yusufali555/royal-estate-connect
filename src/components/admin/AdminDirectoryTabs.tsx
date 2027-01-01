@@ -41,6 +41,8 @@ export interface StaffDirectoryRow {
   staff_role: StaffRoleType;
   primary_role: string;
   is_active: boolean;
+  today_actions?: number;
+  week_actions?: number;
   created_at: string;
 }
 
@@ -828,6 +830,7 @@ export function AdminDirectoryTabs({
                   <TableHead>Name</TableHead>
                   <TableHead>Staff Login Email</TableHead>
                   <TableHead>Assigned Role</TableHead>
+                  <TableHead>Activity (24h / 7d)</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Actions</TableHead>
                 </TableRow>
@@ -854,6 +857,15 @@ export function AdminDirectoryTabs({
                         >
                           {STAFF_ROLE_LABELS[s.staff_role] || s.staff_role}
                         </Badge>
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        <span className="font-semibold text-slate-900">
+                          {s.today_actions ?? 0} today
+                        </span>{" "}
+                        <span className="text-slate-400">•</span>{" "}
+                        <span className="text-slate-600">
+                          {s.week_actions ?? 0} in 7d
+                        </span>
                       </TableCell>
                       <TableCell>
                         <Badge variant={s.is_active ? "success" : "danger"}>
