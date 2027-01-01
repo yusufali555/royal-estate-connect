@@ -14,6 +14,7 @@ import { InstantEnquiryButton } from "@/components/marketplace/InstantEnquiryBut
 import { PropertyEnquiryForm } from "@/components/marketplace/PropertyEnquiryForm";
 import { PropertyPhotoGallery } from "@/components/properties/PropertyPhotoGallery";
 import { SharePropertyButton } from "@/components/properties/SharePropertyButton";
+import { DownloadPosterButton } from "@/components/properties/DownloadPosterButton";
 import { TranslateListingButton } from "@/components/properties/TranslateListingBlock";
 import { AlertBanner, LoadingState } from "@/components/ui/States";
 
@@ -126,6 +127,27 @@ async function PropertyDetailContent({
             title={property.title}
             locality={`${property.locality}, ${property.city}`}
             priceText={`${formatPrice(property.asking_price)}${property.intent === "rent" ? " / month" : ""}`}
+          />
+          <DownloadPosterButton
+            publicListingId={property.public_listing_id}
+            title={property.title}
+            intentLabel={property.intent === "sale" ? "For Sale" : "For Rent"}
+            categoryLabel={CATEGORY_LABELS[property.category]}
+            locality={property.locality}
+            city={property.city}
+            priceText={`${formatPrice(Number(property.asking_price))}${
+              property.intent === "rent" ? " / month" : ""
+            }`}
+            specsText={[
+              property.bedrooms !== null ? `${property.bedrooms} BHK` : null,
+              property.carpet_area_sqft
+                ? `${property.carpet_area_sqft} sq.ft.`
+                : null,
+              property.furnishing ? FURNISHING_LABELS[property.furnishing] : null,
+            ]
+              .filter(Boolean)
+              .join(" • ")}
+            coverPhotoUrl={photos[0]?.public_url ?? null}
           />
           {!isOwner && (
             <LikePropertyButton
