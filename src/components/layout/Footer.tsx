@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { brandConfig } from "@/config/brand";
+import { SEO_LOCALITIES } from "@/config/localities";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { T } from "@/components/i18n/LanguageProvider";
 
@@ -56,7 +57,21 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-slate-800 pt-6 text-xs text-slate-500 sm:flex-row">
+        <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-slate-800/80 pt-5 text-xs text-slate-400">
+          <span className="font-semibold text-slate-300">Popular Areas:</span>
+          {SEO_LOCALITIES.map((loc) => (
+            <Link
+              key={loc.slug}
+              href={`/areas/${loc.slug}`}
+              prefetch={false}
+              className="hover:text-white"
+            >
+              {loc.name}
+            </Link>
+          ))}
+        </div>
+
+        <div className="mt-6 flex flex-col items-center justify-between gap-4 border-t border-slate-800 pt-6 text-xs text-slate-500 sm:flex-row">
           <p>&copy; 2026 {brandConfig.name}. All rights reserved.</p>
           <p>Centralized Real Estate Marketplace &amp; Brokerage Network</p>
         </div>
