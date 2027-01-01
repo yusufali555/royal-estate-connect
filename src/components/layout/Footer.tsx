@@ -53,6 +53,7 @@ export function Footer() {
               <li><Link href="/contact" prefetch={false} className="hover:text-white"><T k="footer.contact" /></Link></li>
               <li><Link href="/privacy" prefetch={false} className="hover:text-white"><T k="footer.privacy" /></Link></li>
               <li><Link href="/terms" prefetch={false} className="hover:text-white"><T k="footer.terms" /></Link></li>
+              <li><Link href="/broker-agreement" prefetch={false} className="hover:text-white">Broker Agreement</Link></li>
             </ul>
           </div>
         </div>

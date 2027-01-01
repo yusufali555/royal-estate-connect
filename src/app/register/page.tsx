@@ -31,7 +31,13 @@ function RegisterForm() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [acceptedAgreement, setAcceptedAgreement] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  const isPartnerRole =
+    selectedRole === "broker" ||
+    selectedRole === "channel_partner" ||
+    selectedRole === "builder";
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -65,6 +71,13 @@ function RegisterForm() {
       return;
     }
 
+    if (isPartnerRole && !acceptedAgreement) {
+      setError(
+        "Please accept the Broker & Referrer Partnership Agreement to register for this role."
+      );
+      return;
+    }
+
     setLoading(true);
     try {
       const supabase = createClient();
@@ -77,6 +90,9 @@ function RegisterForm() {
             full_name: fullName.trim(),
             phone: phone.trim(),
             requested_role: selectedRole,
+            ...(isPartnerRole
+              ? { accepted_broker_agreement_at: new Date().toISOString() }
+              : {}),
           },
         },
       });
@@ -256,6 +272,28 @@ function RegisterForm() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
+
+                {isPartnerRole && (
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={acceptedAgreement}
+                      onChange={(e) => setAcceptedAgreement(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-[#9A7B4F]"
+                    />
+                    <span>
+                      I have read and accept the{" "}
+                      <Link
+                        href="/broker-agreement"
+                        target="_blank"
+                        className="font-semibold text-[#9A7B4F] underline"
+                      >
+                        Broker &amp; Referrer Partnership Agreement
+                      </Link>{" "}
+                      (12-month non-circumvention &amp; closed-deal payout rules).
+                    </span>
+                  </label>
+                )}
 
                 <p className="text-xs text-slate-500">
                   By registering, you agree to our{" "}

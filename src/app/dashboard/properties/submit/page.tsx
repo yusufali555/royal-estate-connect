@@ -81,6 +81,7 @@ export default function SubmitPropertyPage() {
   const [ownerLegalName, setOwnerLegalName] = useState("");
   const [ownerMobile, setOwnerMobile] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
+  const [acceptedPartnerAgreement, setAcceptedPartnerAgreement] = useState(false);
 
   function toggleAmenity(item: string) {
     setAmenities((prev) =>
@@ -107,6 +108,12 @@ export default function SubmitPropertyPage() {
     }
     if (photoFiles.length === 0) {
       setError("Please upload at least 1 property photograph.");
+      return;
+    }
+    if (listerType === "broker_referrer" && !acceptedPartnerAgreement) {
+      setError(
+        "Please accept the Broker & Referrer Partnership Agreement before publishing."
+      );
       return;
     }
 
@@ -717,6 +724,28 @@ export default function SubmitPropertyPage() {
                   onChange={(e) => setOwnerEmail(e.target.value)}
                 />
               </>
+            )}
+
+            {step === 4 && listerType === "broker_referrer" && (
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={acceptedPartnerAgreement}
+                  onChange={(e) => setAcceptedPartnerAgreement(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[#9A7B4F]"
+                />
+                <span>
+                  I accept the{" "}
+                  <Link
+                    href="/broker-agreement"
+                    target="_blank"
+                    className="font-semibold text-[#9A7B4F] underline"
+                  >
+                    Broker &amp; Referrer Partnership Agreement
+                  </Link>{" "}
+                  and confirm I have the owner&apos;s consent to submit this property.
+                </span>
+              </label>
             )}
 
             <div className="flex items-center justify-between border-t border-slate-100 pt-5">
