@@ -2,10 +2,10 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2 } from "lucide-react";
+import { Building2, CheckCircle2, Handshake, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Input, Select } from "@/components/ui/FormFields";
+import { Input } from "@/components/ui/FormFields";
 import { AlertBanner } from "@/components/ui/States";
 
 export function NetworkOnboardingClient() {
@@ -67,21 +67,52 @@ export function NetworkOnboardingClient() {
           </AlertBanner>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Select
-            label="Professional Role"
-            value={profileType}
-            onChange={(e) =>
-              setProfileType(e.target.value as "broker" | "channel_partner" | "builder")
-            }
-          >
-            <option value="broker">Independent Broker</option>
-            <option value="channel_partner">Channel Partner</option>
-            <option value="builder">Builder / Developer</option>
-          </Select>
+        <div className="flex flex-wrap gap-2 border-b border-slate-100 pb-3">
+          {[
+            {
+              key: "broker" as const,
+              label: "Independent Broker / Referrer",
+              icon: Handshake,
+            },
+            {
+              key: "channel_partner" as const,
+              label: "Channel Partner",
+              icon: ShieldCheck,
+            },
+            {
+              key: "builder" as const,
+              label: "Builder / Developer",
+              icon: Building2,
+            },
+          ].map((tab) => {
+            const active = profileType === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setProfileType(tab.key)}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                  active
+                    ? "border-slate-900 bg-slate-900 text-white shadow-sm"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                <tab.icon className="h-3.5 w-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
 
+        <form onSubmit={handleSubmit} className="space-y-4">
           <Input
-            label="Firm / Agency / Company Name"
+            label={
+              profileType === "broker"
+                ? "Firm / Referrer Name"
+                : profileType === "channel_partner"
+                  ? "Agency Name"
+                  : "Builder / Company Name"
+            }
             required
             value={organizationName}
             onChange={(e) => setOrganizationName(e.target.value)}

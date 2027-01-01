@@ -17,6 +17,7 @@ import { PropertyPhotoGallery } from "@/components/properties/PropertyPhotoGalle
 import { SharePropertyButton } from "@/components/properties/SharePropertyButton";
 import { DownloadPosterButton } from "@/components/properties/DownloadPosterButton";
 import { TranslateListingButton } from "@/components/properties/TranslateListingBlock";
+import { PropertyDetailTabs } from "@/components/properties/PropertyDetailTabs";
 import { AlertBanner, LoadingState } from "@/components/ui/States";
 
 async function PropertyDetailContent({
@@ -173,12 +174,12 @@ async function PropertyDetailContent({
         </div>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-8">
-          {/* Photos */}
+      <PropertyDetailTabs
+        isOwner={isOwner}
+        photosSection={
           <PropertyPhotoGallery photos={photos} title={property.title} />
-
-          {/* Core Summary */}
+        }
+        overviewSection={
           <Card>
             <CardContent className="space-y-4 pt-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -285,7 +286,8 @@ async function PropertyDetailContent({
             </CardContent>
           </Card>
 
-          {/* Approximate Map */}
+        }
+        mapSection={
           <Card>
             <CardContent className="space-y-3 pt-6">
               <h2 className="text-base font-semibold text-slate-900">
@@ -299,56 +301,52 @@ async function PropertyDetailContent({
               />
             </CardContent>
           </Card>
-        </div>
-
-        {/* Enquiry Form (hidden for the user who listed this property) */}
-        <div id="enquiry-desk" className="lg:col-span-4">
-          <div className="sticky top-24">
-            {isOwner ? (
-              <Card>
-                <CardContent className="space-y-3 pt-6">
-                  <Badge variant="bronze">Your Listing</Badge>
-                  <h2 className="text-base font-bold text-slate-900">
-                    This is your published property
-                  </h2>
-                  <p className="text-xs leading-relaxed text-slate-600">
-                    Buyers and tenants can send enquiries on this page. Manage or update your listing from your dashboard.
-                  </p>
-                  <Link
-                    href="/dashboard/properties"
-                    className="inline-flex w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800"
-                  >
-                    Manage My Properties &rarr;
-                  </Link>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="space-y-3">
-                <PropertyEnquiryForm
-                  propertyId={property.id}
-                  publicListingId={property.public_listing_id}
-                  propertyTitle={property.title}
-                  signedInUser={signedInUser}
-                />
-                <a
-                  href={`https://wa.me/${liveSupportPhone.replace(
-                    /\D/g,
-                    ""
-                  )}?text=${encodeURIComponent(
-                    `Hello Royal Estate Connect, I am interested in "${property.title}" (${property.public_listing_id}). Please share more details.`
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+        }
+        enquirySection={
+          isOwner ? (
+            <Card>
+              <CardContent className="space-y-3 pt-6">
+                <Badge variant="bronze">Your Listing</Badge>
+                <h2 className="text-base font-bold text-slate-900">
+                  This is your published property
+                </h2>
+                <p className="text-xs leading-relaxed text-slate-600">
+                  Buyers and tenants can send enquiries on this page. Manage or update your listing from your dashboard.
+                </p>
+                <Link
+                  href="/dashboard/properties"
+                  className="inline-flex w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800"
                 >
-                  <MessageCircle className="h-4 w-4 text-emerald-600" />
-                  Chat on WhatsApp About This Property
-                </a>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+                  Manage My Properties &rarr;
+                </Link>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-3">
+              <PropertyEnquiryForm
+                propertyId={property.id}
+                publicListingId={property.public_listing_id}
+                propertyTitle={property.title}
+                signedInUser={signedInUser}
+              />
+              <a
+                href={`https://wa.me/${liveSupportPhone.replace(
+                  /\D/g,
+                  ""
+                )}?text=${encodeURIComponent(
+                  `Hello Royal Estate Connect, I am interested in "${property.title}" (${property.public_listing_id}). Please share more details.`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+              >
+                <MessageCircle className="h-4 w-4 text-emerald-600" />
+                Chat on WhatsApp About This Property
+              </a>
+            </div>
+          )
+        }
+      />
     </div>
   );
 }

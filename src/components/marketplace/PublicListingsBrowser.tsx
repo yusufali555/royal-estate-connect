@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent } from "@/components/ui/Card";
 import { EmptyState, AlertBanner } from "@/components/ui/States";
 import { SharePropertyButton } from "@/components/properties/SharePropertyButton";
+import { SectionQuickTabs } from "@/components/marketplace/SectionQuickTabs";
 
 export async function PublicListingsBrowser({
   title,
@@ -91,22 +92,23 @@ export async function PublicListingsBrowser({
         <p className="mt-2 max-w-2xl text-sm text-slate-600">{description}</p>
       </div>
 
-      {listings.length === 0 ? (
-        <EmptyState
-          icon={<Building2 className="h-6 w-6" />}
-          title="No published properties match right now"
-          description="Only admin-approved properties appear here. Check back soon or submit a buyer requirement."
-          action={
-            <Link
-              href="/register?role=owner"
-              className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
-            >
-              List Your Property
-            </Link>
-          }
-        />
-      ) : (
-        <div className="grid gap-6 md:grid-cols-3">
+      <SectionQuickTabs defaultIntent={intent} sectionTitle={title}>
+        {listings.length === 0 ? (
+          <EmptyState
+            icon={<Building2 className="h-6 w-6" />}
+            title="No published properties match right now"
+            description="Only admin-approved properties appear here. Check back soon or submit a buyer requirement."
+            action={
+              <Link
+                href="/register?role=owner"
+                className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                List Your Property
+              </Link>
+            }
+          />
+        ) : (
+          <div className="grid gap-6 md:grid-cols-3">
           {listings.map((item) => {
             const cover = coverMap.get(item.id);
             return (
@@ -176,8 +178,9 @@ export async function PublicListingsBrowser({
               </Card>
             );
           })}
-        </div>
-      )}
+          </div>
+        )}
+      </SectionQuickTabs>
     </div>
   );
 }
