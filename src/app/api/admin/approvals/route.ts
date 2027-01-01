@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { PUBLIC_PROPERTY_SELECT } from "@/lib/privacy/sanitize";
+import { calculatePropertyMatchScore } from "@/lib/matching/scoreEngine";
+import type { PublicProperty } from "@/types/database";
 
 interface ApprovalActionBody {
   action:
@@ -190,6 +193,68 @@ export async function POST(request: Request) {
       message,
       link_url: "/dashboard/properties",
     });
+  }
+
+  // Instant "New Match" alert to buyers/tenants whose open requirement scores >= 70
+  if (body.action === "approve") {
+    try {
+      const { data: pubProp } = await supabase
+        .from("properties")
+        .select(PUBLIC_PROPERTY_SELECT)
+        .eq("id", body.propertyId)
+        .maybeSingle();
+
+      if (pubProp) {
+        const property = pubProp as PublicProperty;
+        const reqTable =
+          property.intent === "rent"
+            ? "tenant_requirements"
+            : "buyer_requirements";
+        const { data: openReqs } = await supabase
+          .from(reqTable)
+          .select(
+            "user_id, requirement_code, preferred_city, preferred_locality, budget_min, budget_max, property_category, bedrooms, min_area_sqft, furnishing"
+          )
+          .in("status", ["submitted", "under_review", "matched"])
+          .limit(50);
+
+        const notifiedUsers = new Set<string>();
+        const matchNotifications: {
+          user_id: string;
+          event_type: string;
+          title: string;
+          message: string;
+          link_url: string;
+        }[] = [];
+
+        for (const req of openReqs ?? []) {
+          if (
+            !req.user_id ||
+            req.user_id === updatedSub?.submitted_by ||
+            notifiedUsers.has(req.user_id)
+          ) {
+            continue;
+          }
+          const match = calculatePropertyMatchScore(req, property);
+          if (match.score >= 70) {
+            notifiedUsers.add(req.user_id);
+            matchNotifications.push({
+              user_id: req.user_id,
+              event_type: "new_property_match",
+              title: `New Matching Property (${property.public_listing_id})`,
+              message: `${property.title} in ${property.locality}, ${property.city} matches your requirement (${req.requirement_code}).`,
+              link_url: `/properties/${property.id}`,
+            });
+          }
+        }
+
+        if (matchNotifications.length > 0) {
+          await supabase.from("notifications").insert(matchNotifications);
+        }
+      }
+    } catch {
+      // Non-blocking: approval still succeeds
+    }
   }
 
   await supabase.from("audit_logs").insert({
