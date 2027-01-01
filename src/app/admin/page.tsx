@@ -7,6 +7,7 @@ import {
   FileCheck2,
   Inbox,
   Lock,
+  MessageCircle,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -26,12 +27,6 @@ import { SignOutButton } from "@/components/auth/SignOutButton";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { AlertBanner } from "@/components/ui/States";
-import {
-  AdminWhatsAppBriefing,
-  type BriefingContact,
-  type BriefingEnquiry,
-  type BriefingVisit,
-} from "@/components/admin/AdminWhatsAppBriefing";
 
 export default async function AdminPage() {
   const ctx = await getCurrentUserContext();
@@ -84,23 +79,6 @@ export default async function AdminPage() {
 
   const supabase = await createClient();
   const now = new Date();
-  const todayKey = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-  const tomorrowDate = new Date(now);
-  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
-  const tomorrowKey = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(tomorrowDate);
-  const windowStart = new Date(now);
-  windowStart.setHours(windowStart.getHours() - 12);
-  const todayStartIso = windowStart.toISOString();
 
   const [
     usersRes,
@@ -109,9 +87,6 @@ export default async function AdminPage() {
     pendingEnqRes,
     dealsRes,
     agreementsRes,
-    visitsRes,
-    openEnqListRes,
-    teamProfilesRes,
     buyerReqRes,
     tenantReqRes,
     pendingVerificationRes,
@@ -141,29 +116,6 @@ export default async function AdminPage() {
           .select("id", { count: "exact", head: true })
           .not("status", "in", '("cancelled","settlement_completed")'),
         supabase.from("brokerage_agreements").select("total_agreed_brokerage"),
-        supabase
-          .from("site_visits")
-          .select(
-            "id, scheduled_for, status, notes, property_id, requested_by, properties(public_listing_id, title, locality, city)"
-          )
-          .in("status", ["requested", "scheduled"])
-          .gte("scheduled_for", todayStartIso)
-          .order("scheduled_for", { ascending: true })
-          .limit(25),
-        supabase
-          .from("enquiries")
-          .select(
-            "enquiry_code, visitor_name, visitor_phone, budget, properties(public_listing_id, title)"
-          )
-          .eq("status", "new")
-          .order("created_at", { ascending: false })
-          .limit(5),
-        supabase
-          .from("user_roles")
-          .select("user_id, role, profiles(id, full_name, phone, deleted_at)")
-          .in("role", ["admin", "staff"])
-          .eq("status", "approved")
-          .limit(12),
         supabase
           .from("buyer_requirements")
           .select("id", { count: "exact", head: true })
@@ -199,9 +151,6 @@ export default async function AdminPage() {
         { count: 0 },
         { count: 0 },
         { data: [] },
-        { data: [] },
-        { data: [] },
-        { data: [] },
         { count: 0 },
         { count: 0 },
         { count: 0 },
@@ -209,92 +158,6 @@ export default async function AdminPage() {
         { data: null },
         { data: null },
       ];
-
-  const visitRows = visitsRes.data ?? [];
-  const visitPropertyIds = Array.from(
-    new Set(visitRows.map((v) => v.property_id).filter(Boolean))
-  ) as string[];
-  const visitRequesterIds = Array.from(
-    new Set(visitRows.map((v) => v.requested_by).filter(Boolean))
-  ) as string[];
-
-  const [privateDetailsRes, requestersRes] =
-    supabase && (visitPropertyIds.length > 0 || visitRequesterIds.length > 0)
-      ? await Promise.all([
-          visitPropertyIds.length > 0
-            ? supabase
-                .from("property_private_details")
-                .select(
-                  "property_id, full_address, google_maps_link, owner_legal_name, owner_mobile"
-                )
-                .in("property_id", visitPropertyIds)
-            : Promise.resolve({ data: [] }),
-          visitRequesterIds.length > 0
-            ? supabase
-                .from("profiles")
-                .select("id, full_name, phone")
-                .in("id", visitRequesterIds)
-            : Promise.resolve({ data: [] }),
-        ])
-      : [{ data: [] }, { data: [] }];
-
-  const privateByProp = new Map(
-    (privateDetailsRes.data ?? []).map((d) => [d.property_id, d])
-  );
-  const requesterById = new Map(
-    (requestersRes.data ?? []).map((p) => [p.id, p])
-  );
-
-  const briefingVisits: BriefingVisit[] = visitRows
-    .filter((v) => Boolean(v.scheduled_for))
-    .map((v) => {
-      const prop = Array.isArray(v.properties) ? v.properties[0] : v.properties;
-      const priv = v.property_id ? privateByProp.get(v.property_id) : undefined;
-      const req = v.requested_by ? requesterById.get(v.requested_by) : undefined;
-      return {
-        id: v.id,
-        scheduled_for: v.scheduled_for as string,
-        status: v.status,
-        notes: v.notes ?? null,
-        property_code: prop?.public_listing_id ?? null,
-        property_title: prop?.title ?? null,
-        locality: prop?.locality ?? null,
-        city: prop?.city ?? null,
-        full_address: priv?.full_address ?? null,
-        google_maps_link: priv?.google_maps_link ?? null,
-        owner_name: priv?.owner_legal_name ?? null,
-        owner_mobile: priv?.owner_mobile ?? null,
-        requester_name: req?.full_name ?? null,
-        requester_phone: req?.phone ?? null,
-      };
-    });
-
-  const briefingEnquiries: BriefingEnquiry[] = (openEnqListRes.data ?? []).map((e) => {
-    const prop = Array.isArray(e.properties) ? e.properties[0] : e.properties;
-    return {
-      enquiry_code: e.enquiry_code,
-      visitor_name: e.visitor_name,
-      visitor_phone: e.visitor_phone,
-      property_code: prop?.public_listing_id ?? null,
-      property_title: prop?.title ?? null,
-      budget: e.budget ?? null,
-    };
-  });
-
-  const teamContacts: BriefingContact[] = (teamProfilesRes.data ?? []).flatMap(
-    (row) => {
-      const p = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
-      if (!p || p.deleted_at || !p.phone) return [];
-      return [
-        {
-          id: p.id,
-          name: p.full_name || (row.role === "admin" ? "Admin" : "Staff"),
-          phone: p.phone,
-          source: "team" as const,
-        },
-      ];
-    }
-  );
 
   const totalBrokerageExpected = (agreementsRes.data ?? []).reduce(
     (sum, r) => sum + Number(r.total_agreed_brokerage || 0),
@@ -390,6 +253,14 @@ export default async function AdminPage() {
       href: "/admin/intelligence",
       icon: BarChart3,
     },
+    {
+      title: "WhatsApp Desk",
+      desc: "Daily visit briefings for staff and 1-click WhatsApp replies for open enquiries.",
+      href: "/admin/whatsapp",
+      icon: MessageCircle,
+      badgeCount: pendingEnqRes.count ?? 0,
+      badgeLabel: "open",
+    },
   ];
 
   return (
@@ -460,15 +331,6 @@ export default async function AdminPage() {
           </Card>
         ))}
       </div>
-
-      {/* 1-Tap WhatsApp Daily Briefing */}
-      <AdminWhatsAppBriefing
-        visits={briefingVisits}
-        openEnquiries={briefingEnquiries}
-        teamContacts={teamContacts}
-        todayKey={todayKey}
-        tomorrowKey={tomorrowKey}
-      />
 
       {/* Command Centre Modules */}
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

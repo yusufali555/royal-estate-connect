@@ -11,6 +11,7 @@ import {
   Inbox,
   LayoutDashboard,
   Lock,
+  MessageCircle,
   ShieldCheck,
   Sparkles,
   Users,
@@ -413,6 +414,12 @@ export function AdminTopNav() {
       label: "Intelligence",
       icon: BarChart3,
       badge: 0,
+    },
+    {
+      href: "/admin/whatsapp",
+      label: "WhatsApp",
+      icon: MessageCircle,
+      badge: counts.enquiries,
     },
   ];
 
