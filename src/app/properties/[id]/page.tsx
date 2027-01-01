@@ -1,7 +1,8 @@
 import React, { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckCircle2, MapPin, ShieldCheck } from "lucide-react";
+import { CheckCircle2, MapPin, MessageCircle, ShieldCheck } from "lucide-react";
+import { brandConfig } from "@/config/brand";
 import { createClient } from "@/lib/supabase/server";
 import { CATEGORY_LABELS, formatPrice, FURNISHING_LABELS } from "@/lib/format/currency";
 import { PUBLIC_PROPERTY_SELECT } from "@/lib/privacy/sanitize";
@@ -312,12 +313,28 @@ async function PropertyDetailContent({
                 </CardContent>
               </Card>
             ) : (
-              <PropertyEnquiryForm
-                propertyId={property.id}
-                publicListingId={property.public_listing_id}
-                propertyTitle={property.title}
-                signedInUser={signedInUser}
-              />
+              <div className="space-y-3">
+                <PropertyEnquiryForm
+                  propertyId={property.id}
+                  publicListingId={property.public_listing_id}
+                  propertyTitle={property.title}
+                  signedInUser={signedInUser}
+                />
+                <a
+                  href={`https://wa.me/${brandConfig.supportPhone.replace(
+                    /\D/g,
+                    ""
+                  )}?text=${encodeURIComponent(
+                    `Hello Royal Estate Connect, I am interested in "${property.title}" (${property.public_listing_id}). Please share more details.`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                >
+                  <MessageCircle className="h-4 w-4 text-emerald-600" />
+                  Chat on WhatsApp About This Property
+                </a>
+              </div>
             )}
           </div>
         </div>

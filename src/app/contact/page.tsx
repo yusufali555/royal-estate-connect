@@ -1,5 +1,5 @@
 import React from "react";
-import { Mail, Phone, ShieldCheck } from "lucide-react";
+import { Mail, MessageCircle, Phone, ShieldCheck } from "lucide-react";
 import { brandConfig } from "@/config/brand";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
@@ -40,12 +40,25 @@ export default async function ContactPage() {
               Central Support Desk
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2 text-sm text-slate-600">
+          <CardContent className="space-y-3 text-sm text-slate-600">
             <p>Email: {supportEmail}</p>
             <p className="flex items-center gap-1.5">
               <Phone className="h-3.5 w-3.5 text-slate-400" />
               {supportPhone}
             </p>
+            <div className="pt-1">
+              <a
+                href={`https://wa.me/${supportPhone.replace(/\D/g, "")}?text=${encodeURIComponent(
+                  "Hello Royal Estate Connect team, I need assistance with a property."
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Chat on WhatsApp
+              </a>
+            </div>
           </CardContent>
         </Card>
 
