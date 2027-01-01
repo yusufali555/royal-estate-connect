@@ -52,7 +52,8 @@ export default async function AdminMatchingPage() {
         supabase
           .from("saved_properties")
           .select("user_id, property_id, requirement_code, created_at")
-          .order("created_at", { ascending: false }),
+          .order("created_at", { ascending: false })
+          .limit(200),
         supabase
           .from("builder_projects")
           .select("id, project_code, project_name, city, locality, description, specifications")

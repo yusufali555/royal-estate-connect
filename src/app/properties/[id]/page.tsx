@@ -50,7 +50,7 @@ async function PropertyDetailContent({
 
   const property = data as PublicProperty;
 
-  const [mediaRes, amenitiesRes, authRes] = await Promise.all([
+  const [mediaRes, amenitiesRes, authRes, contactRes] = await Promise.all([
     supabase
       .from("property_media")
       .select("id, media_type, public_url, is_watermarked, sort_order")
@@ -61,7 +61,16 @@ async function PropertyDetailContent({
       .select("amenity")
       .eq("property_id", property.id),
     supabase.auth.getUser(),
+    supabase
+      .from("platform_settings")
+      .select("value")
+      .eq("key", "contact_details")
+      .maybeSingle(),
   ]);
+
+  const contactVal =
+    (contactRes.data?.value as { phone?: string } | null) ?? null;
+  const liveSupportPhone = contactVal?.phone || brandConfig.supportPhone;
 
   let isLiked = false;
   let isOwner = false;
@@ -149,6 +158,7 @@ async function PropertyDetailContent({
               .filter(Boolean)
               .join(" • ")}
             coverPhotoUrl={photos[0]?.public_url ?? null}
+            supportPhone={liveSupportPhone}
           />
           {!isOwner && (
             <LikePropertyButton
@@ -321,7 +331,7 @@ async function PropertyDetailContent({
                   signedInUser={signedInUser}
                 />
                 <a
-                  href={`https://wa.me/${brandConfig.supportPhone.replace(
+                  href={`https://wa.me/${liveSupportPhone.replace(
                     /\D/g,
                     ""
                   )}?text=${encodeURIComponent(
