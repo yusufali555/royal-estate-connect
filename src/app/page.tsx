@@ -282,6 +282,36 @@ export default async function HomePage() {
                 </Card>
               ))}
         </div>
+
+        {/* 30-Second Requirement & Free Listing Strip */}
+        <div className="mt-8 flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#9A7B4F]/30 bg-gradient-to-r from-[#0F172A] via-[#16213A] to-[#1E293B] p-5 text-white shadow-md sm:flex-row sm:items-center sm:px-7">
+          <div className="space-y-1">
+            <span className="inline-block rounded-full border border-[#E5C99B]/40 bg-[#9A7B4F]/25 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#F4DFB8]">
+              Free Smart Match • 30 Seconds
+            </span>
+            <h2 className="text-base font-bold text-white sm:text-lg">
+              Can&apos;t find your exact match? Post your requirement free.
+            </h2>
+            <p className="text-xs text-slate-300">
+              Share your budget and preferred locality once — our team &amp; matching engine bring verified options to you with zero spam calls.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <Link
+              href="/dashboard/requirements"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#9A7B4F] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#82663F]"
+            >
+              Post Requirement Free
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+            <Link
+              href="/dashboard/properties/submit"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/20"
+            >
+              List Property (0% Brokerage)
+            </Link>
+          </div>
+        </div>
       </section>
 
       {/* 3. REX Branding Strip */}
