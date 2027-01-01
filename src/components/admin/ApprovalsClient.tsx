@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   FileText,
   Lock,
+  Megaphone,
   ShieldCheck,
   Trash2,
   XCircle,
@@ -71,6 +72,59 @@ export function ApprovalsClient({ items }: { items: AdminSubmissionItem[] }) {
   const [notesMap, setNotesMap] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [promotedMsg, setPromotedMsg] = useState<string | null>(null);
+
+  async function handlePromoteToBanner(item: AdminSubmissionItem) {
+    if (!item.property) return;
+    setError(null);
+    setPromotedMsg(null);
+    setBusyId(item.id);
+    try {
+      const getRes = await fetch("/api/admin/banners", { cache: "no-store" });
+      const current = (await getRes.json()) as {
+        slides?: { id: string }[];
+      };
+      const existingSlides = Array.isArray(current.slides) ? current.slides : [];
+      const slideId = `prop-${item.property.id}`;
+      const newSlide = {
+        id: slideId,
+        badge: `HOT PROPERTY • ${
+          item.property.intent === "rent" ? "FOR RENT" : "FOR SALE"
+        }`,
+        title: item.property.title,
+        subtitle: `${item.property.locality}, ${item.property.city} • ${formatPrice(
+          Number(item.property.asking_price)
+        )}`,
+        ctaLabel: "View Property",
+        ctaHref: `/properties/${item.property.id}`,
+        imageUrl: item.media?.[0]?.public_url ?? null,
+        theme: "navy_gold",
+        isActive: true,
+      };
+      const updatedSlides = [
+        newSlide,
+        ...existingSlides.filter((s) => s.id !== slideId),
+      ];
+      const postRes = await fetch("/api/admin/banners", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: true, slides: updatedSlides }),
+      });
+      const postJson = (await postRes.json()) as { error?: string };
+      if (!postRes.ok) {
+        throw new Error(postJson.error || "Unable to promote to banner.");
+      }
+      setPromotedMsg(
+        `"${item.property.title}" promoted to Homepage Sliding Banner (Manage in Settings & Ads).`
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to promote to banner."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   async function handleAction(
     item: AdminSubmissionItem,
@@ -184,6 +238,9 @@ export function ApprovalsClient({ items }: { items: AdminSubmissionItem[] }) {
   return (
     <div className="space-y-4">
       {error && <AlertBanner variant="error">{error}</AlertBanner>}
+      {promotedMsg && (
+        <AlertBanner variant="success">{promotedMsg}</AlertBanner>
+      )}
 
       {items.map((item) => (
         <Card key={item.id}>
@@ -387,19 +444,30 @@ export function ApprovalsClient({ items }: { items: AdminSubmissionItem[] }) {
                   Approve &amp; Publish
                 </Button>
                 {item.property && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    isLoading={busyId === item.id}
-                    leftIcon={<ShieldCheck className="h-3.5 w-3.5" />}
-                    onClick={() =>
-                      handleToggleVerified(item, !item.property?.is_verified)
-                    }
-                  >
-                    {item.property.is_verified
-                      ? "Remove Verified Badge"
-                      : "Grant Verified Badge"}
-                  </Button>
+                  <>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      isLoading={busyId === item.id}
+                      leftIcon={<ShieldCheck className="h-3.5 w-3.5" />}
+                      onClick={() =>
+                        handleToggleVerified(item, !item.property?.is_verified)
+                      }
+                    >
+                      {item.property.is_verified
+                        ? "Remove Verified Badge"
+                        : "Grant Verified Badge"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      isLoading={busyId === item.id}
+                      leftIcon={<Megaphone className="h-3.5 w-3.5 text-[#9A7B4F]" />}
+                      onClick={() => handlePromoteToBanner(item)}
+                    >
+                      Promote to Banner
+                    </Button>
+                  </>
                 )}
                 <Button
                   size="sm"
