@@ -104,7 +104,7 @@ function RegisterForm() {
       }
 
       if (data.session) {
-        window.location.assign("/");
+        window.location.replace("/");
         return;
       }
 

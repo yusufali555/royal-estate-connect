@@ -53,7 +53,7 @@ function LoginForm() {
         return;
       }
 
-      window.location.assign("/");
+      window.location.replace("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to sign in.");
     } finally {

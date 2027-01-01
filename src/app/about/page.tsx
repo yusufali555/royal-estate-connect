@@ -5,7 +5,6 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, Lock, ShieldCheck, Users } from "lucide-react";
 import { brandConfig } from "@/config/brand";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
-import type { Language } from "@/lib/i18n/translations";
 import { Card, CardContent } from "@/components/ui/Card";
 
 export default function AboutPage() {

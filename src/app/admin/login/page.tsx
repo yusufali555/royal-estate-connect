@@ -52,7 +52,7 @@ export default function AdminLoginPage() {
         return;
       }
 
-      window.location.assign("/admin");
+      window.location.replace("/admin");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to sign in.");
     } finally {
