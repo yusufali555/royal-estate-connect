@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Calendar, Inbox } from "lucide-react";
+import { Calendar, Inbox, Phone } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -49,6 +49,22 @@ export function AdminEnquiriesClient({ items }: { items: AdminEnquiryItem[] }) {
   const [statusMap, setStatusMap] = useState<Record<string, string>>({});
   const [notesMap, setNotesMap] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  function applyQuickCallOutcome(
+    item: AdminEnquiryItem,
+    nextStatus: string,
+    tag: string
+  ) {
+    const currentNotes = (notesMap[item.id] ?? item.internal_notes ?? "").trim();
+    const stamped = `[${tag}]`;
+    const nextNotes = currentNotes.includes(stamped)
+      ? currentNotes
+      : currentNotes
+        ? `${stamped} ${currentNotes}`
+        : stamped;
+    setStatusMap((prev) => ({ ...prev, [item.id]: nextStatus }));
+    setNotesMap((prev) => ({ ...prev, [item.id]: nextNotes }));
+  }
   const [schedulingId, setSchedulingId] = useState<string | null>(null);
   const [visitDate, setVisitDate] = useState("");
   const [visitNotes, setVisitNotes] = useState("");
@@ -268,6 +284,38 @@ export function AdminEnquiriesClient({ items }: { items: AdminEnquiryItem[] }) {
                 {item.message}
               </p>
             )}
+
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <span className="text-[11px] font-semibold text-slate-500">
+                Quick Call Tag:
+              </span>
+              {[
+                { label: "Interested", status: "qualified", tag: "Called: Interested" },
+                { label: "Ringing / No Answer", status: "contacted", tag: "Ringing - Call Back" },
+                { label: "Call Tomorrow", status: "contacted", tag: "Follow-up Tomorrow" },
+                { label: "Budget Mismatch", status: "closed", tag: "Budget Mismatch" },
+              ].map((preset) => (
+                <button
+                  key={preset.tag}
+                  type="button"
+                  onClick={() =>
+                    applyQuickCallOutcome(item, preset.status, preset.tag)
+                  }
+                  className="cursor-pointer rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 transition hover:border-[#9A7B4F] hover:bg-amber-50/50"
+                >
+                  {preset.label}
+                </button>
+              ))}
+              {item.visitor_phone && (
+                <a
+                  href={`tel:${item.visitor_phone.replace(/\s+/g, "")}`}
+                  className="ml-auto inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                >
+                  <Phone className="h-3 w-3" />
+                  Call
+                </a>
+              )}
+            </div>
 
             <div className="flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
               <select
