@@ -10,16 +10,10 @@ import {
   MessageCircle,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Users,
 } from "lucide-react";
-import { brandConfig } from "@/config/brand";
-import { AdminContactSettings } from "@/components/admin/AdminContactSettings";
-import { AdminBannerManager } from "@/components/admin/AdminBannerManager";
-import {
-  DEFAULT_HOMEPAGE_BANNERS,
-  type HomepageBannerSettings,
-} from "@/config/banners";
 import { getCurrentUserContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { formatPrice } from "@/lib/format/currency";
@@ -91,8 +85,6 @@ export default async function AdminPage() {
     tenantReqRes,
     pendingVerificationRes,
     newUsers24hRes,
-    contactSettingsRes,
-    bannerSettingsRes,
   ] = supabase
     ? await Promise.all([
         supabase
@@ -133,16 +125,6 @@ export default async function AdminPage() {
           .select("id", { count: "exact", head: true })
           .is("deleted_at", null)
           .gte("created_at", new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString()),
-        supabase
-          .from("platform_settings")
-          .select("value")
-          .eq("key", "contact_details")
-          .maybeSingle(),
-        supabase
-          .from("platform_settings")
-          .select("value")
-          .eq("key", "homepage_banners")
-          .maybeSingle(),
       ])
     : [
         { count: 0 },
@@ -155,8 +137,6 @@ export default async function AdminPage() {
         { count: 0 },
         { count: 0 },
         { count: 0 },
-        { data: null },
-        { data: null },
       ];
 
   const totalBrokerageExpected = (agreementsRes.data ?? []).reduce(
@@ -261,6 +241,12 @@ export default async function AdminPage() {
       badgeCount: pendingEnqRes.count ?? 0,
       badgeLabel: "open",
     },
+    {
+      title: "Settings & Ad Banners",
+      desc: "Manage homepage 16:9 sliding ad/offer banners (ON/OFF) and support contact details.",
+      href: "/admin/settings",
+      icon: SlidersHorizontal,
+    },
   ];
 
   return (
@@ -355,45 +341,6 @@ export default async function AdminPage() {
           </Link>
         ))}
       </div>
-
-      {/* Editable Homepage Ad & Offer Banner */}
-      {(() => {
-        const bannerVal =
-          (bannerSettingsRes.data?.value as Partial<HomepageBannerSettings> | null) ??
-          null;
-        const initialBannerSettings: HomepageBannerSettings =
-          bannerVal && Array.isArray(bannerVal.slides)
-            ? {
-                enabled:
-                  typeof bannerVal.enabled === "boolean"
-                    ? bannerVal.enabled
-                    : true,
-                slides: bannerVal.slides,
-              }
-            : DEFAULT_HOMEPAGE_BANNERS;
-        return (
-          <AdminBannerManager
-            initialSettings={initialBannerSettings}
-            canEdit={ctx.isAdmin}
-          />
-        );
-      })()}
-
-      {/* Editable Support Contact Details */}
-      {(() => {
-        const contactVal =
-          (contactSettingsRes.data?.value as {
-            email?: string;
-            phone?: string;
-          } | null) ?? null;
-        return (
-          <AdminContactSettings
-            initialEmail={contactVal?.email || brandConfig.supportEmail}
-            initialPhone={contactVal?.phone || brandConfig.supportPhone}
-            canEdit={ctx.isAdmin}
-          />
-        );
-      })()}
     </div>
   );
 }

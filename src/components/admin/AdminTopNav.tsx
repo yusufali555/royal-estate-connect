@@ -13,6 +13,7 @@ import {
   Lock,
   MessageCircle,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Users,
   Volume2,
@@ -420,6 +421,12 @@ export function AdminTopNav() {
       label: "WhatsApp",
       icon: MessageCircle,
       badge: counts.enquiries,
+    },
+    {
+      href: "/admin/settings",
+      label: "Settings & Ads",
+      icon: SlidersHorizontal,
+      badge: 0,
     },
   ];
 
