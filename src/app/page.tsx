@@ -26,7 +26,12 @@ import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent } from "@/components/ui/Card";
 import { T } from "@/components/i18n/LanguageProvider";
 import { HomeSearchForm } from "@/components/home/HomeSearchForm";
+import { HomepageBannerSlider } from "@/components/home/HomepageBannerSlider";
 import { SharePropertyButton } from "@/components/properties/SharePropertyButton";
+import {
+  DEFAULT_HOMEPAGE_BANNERS,
+  type HomepageBannerSettings,
+} from "@/config/banners";
 
 export const revalidate = 60;
 
@@ -71,15 +76,33 @@ const SAMPLE_LISTING_PREVIEWS = [
 
 export default async function HomePage() {
   const supabase = await createClient();
-  const { data: liveData } = supabase
-    ? await supabase
-        .from("properties")
-        .select(PUBLIC_PROPERTY_SELECT)
-        .eq("status", "published")
-        .is("deleted_at", null)
-        .order("published_at", { ascending: false })
-        .limit(6)
-    : { data: [] };
+  const [{ data: liveData }, bannerRes] = supabase
+    ? await Promise.all([
+        supabase
+          .from("properties")
+          .select(PUBLIC_PROPERTY_SELECT)
+          .eq("status", "published")
+          .is("deleted_at", null)
+          .order("published_at", { ascending: false })
+          .limit(6),
+        supabase
+          .from("platform_settings")
+          .select("value")
+          .eq("key", "homepage_banners")
+          .maybeSingle(),
+      ])
+    : [{ data: [] }, { data: null }];
+
+  const bannerVal =
+    (bannerRes.data?.value as Partial<HomepageBannerSettings> | null) ?? null;
+  const bannerSettings: HomepageBannerSettings =
+    bannerVal && Array.isArray(bannerVal.slides)
+      ? {
+          enabled:
+            typeof bannerVal.enabled === "boolean" ? bannerVal.enabled : true,
+          slides: bannerVal.slides,
+        }
+      : DEFAULT_HOMEPAGE_BANNERS;
 
   const liveListings = (liveData ?? []) as PublicProperty[];
   const livePropertyIds = liveListings.map((l) => l.id);
@@ -102,6 +125,11 @@ export default async function HomePage() {
 
   return (
     <div>
+      {/* 0. Mobile-First 16:9 Sliding Spotlight / Ad Banner */}
+      {bannerSettings.enabled && (
+        <HomepageBannerSlider slides={bannerSettings.slides} />
+      )}
+
       {/* 1. Featured Listings (Top of Homepage) */}
       <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">

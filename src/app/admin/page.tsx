@@ -14,6 +14,11 @@ import {
 } from "lucide-react";
 import { brandConfig } from "@/config/brand";
 import { AdminContactSettings } from "@/components/admin/AdminContactSettings";
+import { AdminBannerManager } from "@/components/admin/AdminBannerManager";
+import {
+  DEFAULT_HOMEPAGE_BANNERS,
+  type HomepageBannerSettings,
+} from "@/config/banners";
 import { getCurrentUserContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { formatPrice } from "@/lib/format/currency";
@@ -112,6 +117,7 @@ export default async function AdminPage() {
     pendingVerificationRes,
     newUsers24hRes,
     contactSettingsRes,
+    bannerSettingsRes,
   ] = supabase
     ? await Promise.all([
         supabase
@@ -180,6 +186,11 @@ export default async function AdminPage() {
           .select("value")
           .eq("key", "contact_details")
           .maybeSingle(),
+        supabase
+          .from("platform_settings")
+          .select("value")
+          .eq("key", "homepage_banners")
+          .maybeSingle(),
       ])
     : [
         { count: 0 },
@@ -195,6 +206,7 @@ export default async function AdminPage() {
         { count: 0 },
         { count: 0 },
         { count: 0 },
+        { data: null },
         { data: null },
       ];
 
@@ -481,6 +493,29 @@ export default async function AdminPage() {
           </Link>
         ))}
       </div>
+
+      {/* Editable Homepage Ad & Offer Banner */}
+      {(() => {
+        const bannerVal =
+          (bannerSettingsRes.data?.value as Partial<HomepageBannerSettings> | null) ??
+          null;
+        const initialBannerSettings: HomepageBannerSettings =
+          bannerVal && Array.isArray(bannerVal.slides)
+            ? {
+                enabled:
+                  typeof bannerVal.enabled === "boolean"
+                    ? bannerVal.enabled
+                    : true,
+                slides: bannerVal.slides,
+              }
+            : DEFAULT_HOMEPAGE_BANNERS;
+        return (
+          <AdminBannerManager
+            initialSettings={initialBannerSettings}
+            canEdit={ctx.isAdmin}
+          />
+        );
+      })()}
 
       {/* Editable Support Contact Details */}
       {(() => {
