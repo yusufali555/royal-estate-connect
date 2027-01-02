@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import {
   DEFAULT_HOMEPAGE_BANNERS,
+  resolveHomepageBannerSettings,
   type HomepageBannerSettings,
   type HomepageBannerSlide,
 } from "@/config/banners";
@@ -33,14 +34,7 @@ export async function GET() {
     .maybeSingle();
 
   const val = data?.value as Partial<HomepageBannerSettings> | null;
-  if (!val || !Array.isArray(val.slides)) {
-    return NextResponse.json(DEFAULT_HOMEPAGE_BANNERS);
-  }
-
-  return NextResponse.json({
-    enabled: typeof val.enabled === "boolean" ? val.enabled : true,
-    slides: val.slides,
-  });
+  return NextResponse.json(resolveHomepageBannerSettings(val));
 }
 
 export async function POST(request: Request) {

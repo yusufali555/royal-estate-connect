@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { brandConfig } from "@/config/brand";
 import {
-  DEFAULT_HOMEPAGE_BANNERS,
+  resolveHomepageBannerSettings,
   type HomepageBannerSettings,
 } from "@/config/banners";
 import { getCurrentUserContext } from "@/lib/auth/session";
@@ -46,13 +46,7 @@ export default async function AdminSettingsPage() {
     (bannerRes.data?.value as Partial<HomepageBannerSettings> | null) ?? null;
 
   const initialBannerSettings: HomepageBannerSettings =
-    bannerVal && Array.isArray(bannerVal.slides)
-      ? {
-          enabled:
-            typeof bannerVal.enabled === "boolean" ? bannerVal.enabled : true,
-          slides: bannerVal.slides,
-        }
-      : DEFAULT_HOMEPAGE_BANNERS;
+    resolveHomepageBannerSettings(bannerVal);
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">

@@ -29,7 +29,7 @@ import { HomeSearchForm } from "@/components/home/HomeSearchForm";
 import { HomepageBannerSlider } from "@/components/home/HomepageBannerSlider";
 import { SharePropertyButton } from "@/components/properties/SharePropertyButton";
 import {
-  DEFAULT_HOMEPAGE_BANNERS,
+  resolveHomepageBannerSettings,
   type HomepageBannerSettings,
 } from "@/config/banners";
 
@@ -96,13 +96,7 @@ export default async function HomePage() {
   const bannerVal =
     (bannerRes.data?.value as Partial<HomepageBannerSettings> | null) ?? null;
   const bannerSettings: HomepageBannerSettings =
-    bannerVal && Array.isArray(bannerVal.slides)
-      ? {
-          enabled:
-            typeof bannerVal.enabled === "boolean" ? bannerVal.enabled : true,
-          slides: bannerVal.slides,
-        }
-      : DEFAULT_HOMEPAGE_BANNERS;
+    resolveHomepageBannerSettings(bannerVal);
 
   const liveListings = (liveData ?? []) as PublicProperty[];
   const livePropertyIds = liveListings.map((l) => l.id);
