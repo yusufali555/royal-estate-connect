@@ -62,7 +62,7 @@ export const DEFAULT_HOMEPAGE_BANNERS: HomepageBannerSettings = {
         "Know someone selling or renting? Submit their property details in 2 minutes and earn on every closed deal.",
       ctaLabel: "Start Referring",
       ctaHref: "/register?role=broker",
-      imageUrl: null,
+      imageUrl: "/banners/slide-4.jpg",
       theme: "navy_gold",
       isActive: true,
     },
